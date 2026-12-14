@@ -84,8 +84,9 @@ export function streamResponse(
 }
 
 // ---------------------------------------------------------------------------
-// Limit żądań na IP (okno przesuwne). Działa w pamięci instancji funkcji –
-// to druga linia obrony; pierwszą jest reguła rate limit w Vercel Firewall.
+// Limit żądań na IP (okno przesuwne). Działa w pamięci instancji funkcji, więc przy
+// wielu instancjach jest „miękki”. Twardy limit globalny: reguła rate limit w Vercel
+// Firewall (README, „Znane ograniczenia”). Koszty ogranicza też budżet AI Gateway.
 // ---------------------------------------------------------------------------
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;

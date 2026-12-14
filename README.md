@@ -12,15 +12,15 @@ Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkow
 | Funkcja                                        | Status | Gdzie w kodzie                                          |
 | ---------------------------------------------- | ------ | ------------------------------------------------------- |
 | F-01 Wgrywanie PDF (drag & drop, 10 MB)        | ✅     | `src/components/FileDropzone.tsx`, `lib/fileValidation` |
-| F-02 Odczyt tekstu                             | ✅     | `src/lib/pdf.ts`, `src/lib/pdfText.ts`                  |
+| F-02 Odczyt tekstu (+ pola formularzy)         | ✅     | `src/lib/pdf.ts`, `pdfText.ts`, `formFields.ts`         |
 | F-03 Podsumowanie 3–5 zdań                     | ✅     | `api/_lib/prompt.ts`, `api/_lib/aiSchema.ts`            |
 | F-04 Dane zgodne ze schematem                  | ✅     | `src/lib/shared/schema.ts` (Zod, front + backend)       |
 | F-05 Widok, podgląd i pobranie JSON            | ✅     | `src/components/result/*`                               |
 | F-06 Ładowanie, błąd z ponowieniem, pusty stan | ✅     | `AnalysisProgress`, `ErrorPanel`, `HistoryPanel`        |
 | F-07 Publiczne demo na GitHub Pages            | ✅     | `.github/workflows/deploy.yml`                          |
-| F-08 Długie dokumenty (podział i łączenie)     | ✅     | `api/_lib/chunking.ts`, `api/_lib/merge.ts`             |
+| F-08 Długie dokumenty (podział, postęp)        | ✅     | `api/_lib/chunking.ts`, `merge.ts`, `lib/ndjson.ts`     |
 | F-09 Historia analiz (localStorage)            | ✅     | `src/lib/history.ts`                                    |
-| F-10 OCR skanów                                | ✅     | strony bez tekstu → obraz JPEG → model z obsługą obrazu |
+| F-10 OCR skanów                                | ✅     | `src/lib/scanDetection.ts` → JPEG → model z obrazem     |
 
 ## Architektura
 
@@ -35,6 +35,8 @@ Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkow
 └──────────────────────────────┘          └──────────────────────────┘
 ```
 
+Przy długim dokumencie backend odsyła postęp na żywo (strumień NDJSON: „gotowe części: 2 z 5”), a na końcu wynik.
+
 - **Frontend** – React 19 + Vite + TypeScript `strict`, bez frameworka UI (własne komponenty i CSS z tokenami w `src/styles/tokens.css`).
 - **Backend** – jedna funkcja `api/analyze.ts` na Vercelu (Web API `fetch`), wywołuje model przez [AI SDK](https://ai-sdk.dev) i Vercel AI Gateway.
 - **Wspólny kod** – `src/lib/shared/` (schemat Zod i limity) importują i przeglądarka, i backend, więc obie strony walidują dokładnie to samo.
@@ -42,7 +44,7 @@ Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkow
 ### Najważniejsze decyzje
 
 1. **PDF czytany w przeglądarce, do API idzie tylko tekst.** Plik 10 MB nie zmieściłby się w limicie żądania Vercel Functions (4,5 MB), a tekst umowy to kilkadziesiąt KB. Przy okazji plik nie opuszcza komputera w całości.
-2. **Skany przez model z obsługą obrazu zamiast Tesseract.** Strony bez warstwy tekstowej (np. podpisany aneks) są renderowane do JPEG i wysyłane razem z tekstem. Model czyta je w kontekście całego dokumentu – w umowie testowej poprawnie odczytuje aneks zmieniający abonament. Limit: 4 skany na dokument.
+2. **Skany przez model z obsługą obrazu zamiast Tesseract.** Strony-skany (np. podpisany aneks) są renderowane do JPEG i wysyłane razem z tekstem. Model czyta je w kontekście całego dokumentu – w umowie testowej poprawnie odczytuje aneks zmieniający abonament. Za skan uznajemy stronę bez tekstu z obrazem albo stronę, na której obrazy zajmują ponad połowę powierzchni, a tekstu jest mniej niż 300 znaków (skan z dopisaną stopką lub pieczątką). Pokrycie liczy `src/lib/scanDetection.ts` z listy operacji rysowania pdf.js. Limit: 4 skany na dokument.
 3. **Dwa równoległe wywołania AI.** Przegląd (typ, tytuł, data, podsumowanie, punkty) i szczegóły (podmioty, kwoty, daty, słowa kluczowe) mają osobne, mniejsze schematy. Całość jest ~2× szybsza niż jedno duże wywołanie, a ponowna próba dotyczy tylko błędnej części.
 4. **Podsumowanie jako lista zdań.** Model zwraca `summarySentences: string[]`, które łączymy w `summary`. Dzięki temu „3–5 zdań” da się sprawdzić dokładnie – liczenie kropek nie działa w polskich tekstach („sp. z o.o.”, „12.03.2026 r.”).
 5. **Walidacja odpowiedzi AI (Zod) w trzech miejscach.**
@@ -50,7 +52,9 @@ Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkow
    - Ostrzejsze reguły (ISO 8601, ISO 4217, ISO 639-1, liczba zdań i punktów) sprawdzają `find*Problem` w `api/_lib/merge.ts`. Błędna odpowiedź → **1 ponowna próba** z opisem błędu dla modelu, potem komunikat błędu (502).
    - Złożony wynik przechodzi `analysisResultSchema` (`src/lib/shared/schema.ts`) na backendzie, a ten sam schemat sprawdza go jeszcze raz w przeglądarce przed wyświetleniem.
 6. **„Klucz w sekretach” – bez długoterminowego klucza.** Na Vercelu funkcja uwierzytelnia się w AI Gateway tokenem OIDC, który Vercel sam wstrzykuje do środowiska funkcji i rotuje. To ten sam model co sekret po stronie backendu, tylko bez klucza, który mógłby wyciec. Kod obsługuje też klasyczny wariant: zmienna `AI_GATEWAY_API_KEY` dodana w Vercelu jako zmienna typu Sensitive ma pierwszeństwo przed OIDC (tak działa lokalnie, z `.env`).
-7. **Model:** `anthropic/claude-haiku-5.5` – szybki, tani (ok. 2 grosze za analizę umowy testowej), obsługuje obrazy i structured output. Można zmienić zmienną `AI_MODEL` bez zmian w kodzie.
+7. **Zasoby pdf.js w buildzie.** Dekodery JPEG2000 i JBIG2/CCITT (WebAssembly), mapy znaków dla pism azjatyckich, czcionki standardowe i profil CMYK pdf.js doczytuje tylko w razie potrzeby. Plugin w `vite.config.ts` kopiuje je do builda (`/pdfjs/`), a `src/lib/pdf.ts` podaje do nich adresy – bez tego skan z biurowego skanera renderował się jako biała kartka.
+8. **Postęp na żywo bez zrywania zgodności.** Gdy aplikacja wyśle `Accept: application/x-ndjson`, backend odpowiada strumieniem zdarzeń (postęp po każdej części, potem wynik albo błąd z kodem, jaki miałby w JSON). Bez tego nagłówka – zwykły JSON, więc karta otwarta przed wdrożeniem dalej działa, a kolejność wdrożenia frontu i backendu nie ma znaczenia. Funkcja może pracować do 300 s (`vercel.json`).
+9. **Model:** `anthropic/claude-haiku-5.5` – szybki, tani (ok. 2 grosze za analizę umowy testowej), obsługuje obrazy i structured output. Można zmienić zmienną `AI_MODEL` bez zmian w kodzie.
 
 ### Format wyniku
 
@@ -123,16 +127,17 @@ npm run dev              # frontend: http://localhost:5173
 | `npm run lint`      | ESLint + Prettier (check)                  |
 | `npm run typecheck` | TypeScript `strict` dla frontu, API i Vite |
 | `npm test`          | testy jednostkowe (Vitest)                 |
+| `npm run test:e2e`  | testy E2E w przeglądarce (Playwright)      |
 | `npm run build`     | typecheck + build produkcyjny              |
 
 ### CI/CD
 
-- **GitHub Actions** (`.github/workflows/deploy.yml`): lint › test › build › deploy na GitHub Pages przy każdym pushu na `main`.
+- **GitHub Actions** (`.github/workflows/deploy.yml`): lint › test › build oraz równolegle testy E2E (Playwright), potem deploy na GitHub Pages przy każdym pushu na `main` – wdrożenie tylko, gdy oba zadania przejdą.
 - **Vercel**: integracja z Git wdraża backend przy każdym pushu (build = `npm run typecheck`, konfiguracja w `vercel.json`).
 
 ## Testy
 
-Vitest, 64 testy jednostkowe, m.in.:
+**Vitest – 96 testów jednostkowych**, m.in.:
 
 - `src/lib/shared/schema.test.ts` – walidacja schematu wyniku (formaty ISO, null/[], 3–7 punktów, dodatkowe pola) i żądania,
 - `api/_lib/merge.test.ts` – porządkowanie odpowiedzi modelu, wykrywanie błędów do ponowienia, łączenie fragmentów,
@@ -141,7 +146,16 @@ Vitest, 64 testy jednostkowe, m.in.:
 - `api/_lib/http.test.ts` – CORS i limit żądań,
 - `api/_lib/aiErrors.test.ts`, `src/api/analyzeClient.test.ts` – mapowanie błędów, w tym wyczerpany limit kosztów,
 - `src/lib/pdfText.test.ts` – sklejanie tekstu z pdf.js (polskie znaki),
+- `src/lib/scanDetection.test.ts` – wykrywanie skanów (pokrycie strony obrazem),
+- `src/lib/formFields.test.ts` – wartości pól formularzy PDF,
+- `src/lib/ndjson.test.ts`, `api/_lib/analyzeHandler.test.ts`, `api/_lib/analyzeDocument.test.ts` – strumień postępu (z podstawionym modelem AI),
 - `src/lib/history.test.ts`, `src/lib/fileValidation.test.ts`, `src/lib/format.test.ts`.
+
+**Playwright – testy E2E** (`e2e/analysis.spec.ts`) w prawdziwej przeglądarce, na desktopie i na ekranie 360 px. Backend z AI jest podstawiony (`page.route`), więc testy nie zużywają tokenów:
+
+- wgranie PDF → podsumowanie i dane → pobrany JSON przechodzi `analysisResultSchema` (Definition of Done), brak poziomego przewijania,
+- historia po odświeżeniu strony, błąd z ponowieniem, wyczerpany limit kosztów bez ponowienia, odrzucenie pliku, który nie jest PDF,
+- obsługa samą klawiaturą (link „Przejdź do treści”, przycisk wyboru pliku, Enter).
 
 ## Struktura
 
@@ -159,6 +173,7 @@ src/
   lib/shared/           schemat Zod i limity wspólne z backendem
   utility/              type guardy i walidatory ISO (wspólne z backendem)
   styles/               tokeny (zmienne CSS) i style
+e2e/                    testy E2E (Playwright) i syntetyczny PDF testowy
 scripts/dev-api.ts      lokalny serwer backendu
 ```
 
@@ -166,9 +181,10 @@ Zasady: logika poza komponentami, typy w `contracts/` (typy wyniku wynikają ze 
 
 ## Znane ograniczenia
 
-- **Skany:** maksymalnie 4 strony bez warstwy tekstowej na dokument (limit rozmiaru żądania). Kolejne są pomijane z ostrzeżeniem. Odczyt z obrazu może mylić się w liczbach – UI o tym ostrzega.
-- **Długość:** do 500 stron i 400 000 znaków. Długie dokumenty są dzielone na maks. 10 fragmentów, więc analiza trwa dłużej niż 30 s.
-- **Limit żądań** działa w pamięci instancji funkcji. Przy wielu równoległych instancjach jest „miękki”. Do twardego limitu globalnego służy reguła w Vercel Firewall albo Redis.
+- **Skany:** maksymalnie 4 strony-skany na dokument (limit rozmiaru żądania). Kolejne są pomijane z ostrzeżeniem. Odczyt z obrazu może mylić się w liczbach, zwłaszcza w piśmie odręcznym – UI o tym ostrzega.
+- **Długość:** do 500 stron i 400 000 znaków. Długie dokumenty są dzielone na maks. 10 części analizowanych równolegle; ~100 stron trwa 20–40 s (postęp widać na bieżąco), limit funkcji to 300 s.
+- **Limit żądań** działa w pamięci instancji funkcji. Przy wielu równoległych instancjach jest „miękki”. Twardy limit globalny daje reguła rate limit w Vercel Firewall (płatna od liczby zapytań) albo Redis – w demo nie jest włączony; koszty i tak ogranicza budżet AI Gateway.
+- **Układ strony:** tekst jest czytany wiersz po wierszu, więc dokumenty w kolumnach i złożone tabele mogą stracić część kontekstu. Formularze XFA (część formularzy urzędowych) nie są obsługiwane – zwykłe pola formularza tak.
 - **Bardzo krótkie dokumenty:** schemat wymaga 3–7 kluczowych punktów, więc PDF z jednym zdaniem może skończyć się błędem walidacji.
 - **Kwoty i daty:** model wypisuje najważniejsze (do 15 każdego rodzaju), nie wszystkie pozycje np. długiego cennika.
 - **Język interfejsu:** polski. Wartości w wyniku są w języku dokumentu.
