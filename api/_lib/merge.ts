@@ -6,7 +6,7 @@ import {
   isIsoLanguage,
   type AnalysisResult,
 } from "../../src/lib/shared/schema.js";
-import type { ChunkAnalysis, FinalSummary } from "./aiSchema.js";
+import type { ChunkAnalysis, Details, FinalSummary, Overview } from "./aiSchema.js";
 
 // Łączenie i porządkowanie odpowiedzi modelu. Wszystko tutaj jest deterministyczne
 // (bez AI), więc da się to przetestować jednostkowo.
@@ -30,36 +30,42 @@ export function uniqueBy<T>(items: T[], key: (item: T) => string): T[] {
 }
 
 /** Porządki niezmieniające sensu: spacje, wielkość liter kodów, przycięcie list do limitu. */
-export function normalizeChunk(chunk: ChunkAnalysis): ChunkAnalysis {
-  const title = chunk.title === null ? null : clean(chunk.title);
-  const date = chunk.date === null ? null : clean(chunk.date);
+export function normalizeOverview(overview: Overview): Overview {
+  const title = overview.title === null ? null : clean(overview.title);
+  const date = overview.date === null ? null : clean(overview.date);
   return {
-    language: clean(chunk.language).toLowerCase(),
-    type: chunk.type,
+    language: clean(overview.language).toLowerCase(),
+    type: overview.type,
     title: title === "" ? null : title,
     date: date === "" ? null : date,
-    summarySentences: cleanList(chunk.summarySentences).slice(0, MAX_SUMMARY_SENTENCES),
-    keyPoints: cleanList(chunk.keyPoints).slice(0, MAX_KEY_POINTS),
-    organizations: uniqueBy(cleanList(chunk.organizations), (name) => name),
-    people: uniqueBy(cleanList(chunk.people), (name) => name),
-    amounts: chunk.amounts
+    summarySentences: cleanList(overview.summarySentences).slice(0, MAX_SUMMARY_SENTENCES),
+    keyPoints: cleanList(overview.keyPoints).slice(0, MAX_KEY_POINTS),
+    ignoredInstructions: cleanList(overview.ignoredInstructions),
+  };
+}
+
+export function normalizeDetails(details: Details): Details {
+  return {
+    organizations: uniqueBy(cleanList(details.organizations), (name) => name),
+    people: uniqueBy(cleanList(details.people), (name) => name),
+    amounts: details.amounts
       .map((amount) => ({
         value: amount.value,
         currency: clean(amount.currency).toUpperCase(),
         context: clean(amount.context),
       }))
       .filter((amount) => amount.context !== ""),
-    dates: chunk.dates
+    dates: details.dates
       .map((entry) => ({ date: clean(entry.date), context: clean(entry.context) }))
       .filter((entry) => entry.context !== ""),
-    keywords: uniqueBy(cleanList(chunk.keywords), (keyword) => keyword),
-    ignoredInstructions: cleanList(chunk.ignoredInstructions),
+    keywords: uniqueBy(cleanList(details.keywords), (keyword) => keyword),
+    ignoredInstructions: cleanList(details.ignoredInstructions),
   };
 }
 
 // Sprawdzenie odpowiedzi modelu dla JEDNEGO wywołania – jeśli nie przejdzie,
 // to wywołanie jest powtarzane (1 ponowna próba), zanim pokażemy błąd.
-const strictChunkSchema = (minItems: number) =>
+const strictOverviewSchema = (minItems: number) =>
   z.object({
     language: z.string().refine(isIsoLanguage, "language must be an ISO 639-1 code"),
     date: z.string().refine(isIsoDate, "date must be YYYY-MM-DD").nullable(),
@@ -67,18 +73,26 @@ const strictChunkSchema = (minItems: number) =>
       .array(z.string())
       .min(minItems, `give at least ${minItems} summary sentences`),
     keyPoints: z.array(z.string()).min(minItems, `give at least ${minItems} key points`),
-    amounts: z.array(
-      z.object({
-        value: z.number().refine(Number.isFinite, "amount value must be a number"),
-        currency: z.string().refine(isIsoCurrency, "currency must be an ISO 4217 code"),
-      }),
-    ),
-    dates: z.array(z.object({ date: z.string().refine(isIsoDate, "dates must be YYYY-MM-DD") })),
   });
 
+const strictDetailsSchema = z.object({
+  amounts: z.array(
+    z.object({
+      value: z.number().refine(Number.isFinite, "amount value must be a number"),
+      currency: z.string().refine(isIsoCurrency, "currency must be an ISO 4217 code"),
+    }),
+  ),
+  dates: z.array(z.object({ date: z.string().refine(isIsoDate, "dates must be YYYY-MM-DD") })),
+});
+
 /** Zwraca opis problemu (do ponownej próby) albo null, gdy odpowiedź jest poprawna. */
-export function findChunkProblem(chunk: ChunkAnalysis, minItems: number): string | null {
-  const parsed = strictChunkSchema(minItems).safeParse(chunk);
+export function findOverviewProblem(overview: Overview, minItems: number): string | null {
+  const parsed = strictOverviewSchema(minItems).safeParse(overview);
+  return parsed.success ? null : z.prettifyError(parsed.error);
+}
+
+export function findDetailsProblem(details: Details): string | null {
+  const parsed = strictDetailsSchema.safeParse(details);
   return parsed.success ? null : z.prettifyError(parsed.error);
 }
 

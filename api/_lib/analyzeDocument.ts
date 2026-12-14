@@ -4,28 +4,35 @@ import {
   NoOutputGeneratedError,
   Output,
   type ModelMessage,
+  type UserModelMessage,
 } from "ai";
+import type { z } from "zod";
 import type { AnalysisResult, AnalyzeRequest } from "../../src/lib/shared/schema.js";
 import { MAX_SCANNED_PAGE_IMAGES } from "../../src/lib/shared/limits.js";
 import {
-  chunkAnalysisSchema,
+  detailsSchema,
   finalSummarySchema,
+  overviewSchema,
   type ChunkAnalysis,
   type FinalSummary,
 } from "./aiSchema.js";
 import { splitIntoChunks, type Chunk } from "./chunking.js";
 import {
-  findChunkProblem,
+  findDetailsProblem,
   findFinalSummaryProblem,
+  findOverviewProblem,
   mergeChunks,
-  normalizeChunk,
+  normalizeDetails,
   normalizeFinalSummary,
+  normalizeOverview,
 } from "./merge.js";
 import {
   buildChunkPrompt,
   buildFinalSummaryPrompt,
   buildRetryNote,
+  DETAILS_TASK,
   FINAL_SUMMARY_SYSTEM_PROMPT,
+  OVERVIEW_TASK,
   SYSTEM_PROMPT,
 } from "./prompt.js";
 
@@ -39,43 +46,71 @@ interface AnalyzeOptions {
   model: string;
 }
 
+interface ModelCall<T> {
+  /** Nazwa do logów, np. "overview #1". */
+  label: string;
+  system: string;
+  /** Treść wiadomości; retryNote jest pusty przy pierwszej próbie. */
+  messages: (retryNote: string) => ModelMessage[];
+  schema: z.ZodType<T>;
+  normalize: (value: T) => T;
+  findProblem: (value: T) => string | null;
+  maxOutputTokens: number;
+}
+
 /**
  * Wywołuje model maksymalnie 2 razy: jeśli odpowiedź nie przejdzie walidacji,
  * ponawia raz z informacją, co było źle (zasada z briefu: 1 ponowna próba, potem błąd).
  */
-async function generateValid<T>(
-  generate: (retryNote: string) => Promise<T>,
-  findProblem: (value: T) => string | null,
-): Promise<T> {
+async function callModel<T>(call: ModelCall<T>, options: AnalyzeOptions): Promise<T> {
   let retryNote = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
+    const startedAt = Date.now();
+    let problem: string;
     try {
-      const value = await generate(retryNote);
-      const problem = findProblem(value);
-      if (problem === null) return value;
-      retryNote = buildRetryNote(problem);
+      const { output } = await generateText({
+        model: options.model,
+        system: call.system,
+        messages: call.messages(retryNote),
+        output: Output.object({ schema: call.schema }),
+        maxOutputTokens: call.maxOutputTokens,
+        maxRetries: 1,
+        abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+      });
+      const value = call.normalize(output);
+      const found = call.findProblem(value);
+      console.info(`${call.label}: attempt ${attempt} in ${Date.now() - startedAt} ms`);
+      if (found === null) return value;
+      problem = found;
     } catch (error) {
       const isInvalidOutput =
         NoObjectGeneratedError.isInstance(error) || NoOutputGeneratedError.isInstance(error);
       if (!isInvalidOutput) throw error; // np. brak połączenia – nie udajemy, że to zła odpowiedź
-      retryNote = buildRetryNote("the answer was not valid JSON matching the schema");
+      problem = "the answer was not valid JSON matching the schema";
     }
-    console.warn(`AI output rejected (attempt ${attempt})`);
+    console.warn(`${call.label}: output rejected (attempt ${attempt}): ${problem}`);
+    retryNote = buildRetryNote(problem);
   }
   throw new InvalidAiOutputError("Model AI dwukrotnie zwrócił niepoprawne dane");
 }
 
-function chunkMessages(chunk: Chunk, chunkCount: number, fileName: string, retryNote: string) {
-  const content: Exclude<ModelMessage["content"], string> = [
-    { type: "text", text: buildChunkPrompt(chunk, chunkCount, fileName) + retryNote },
-  ];
-  for (const image of chunk.images) {
-    content.push({ type: "text", text: `Image of scanned page ${image.page}:` });
-    content.push({ type: "file", mediaType: image.mediaType, data: image.base64 });
-  }
-  return [{ role: "user", content }] as ModelMessage[];
+function chunkMessages(chunk: Chunk, chunkCount: number, fileName: string, task: string) {
+  return (retryNote: string): ModelMessage[] => {
+    const content: Exclude<UserModelMessage["content"], string> = [
+      {
+        type: "text",
+        text: `${task}\n\n${buildChunkPrompt(chunk, chunkCount, fileName)}${retryNote}`,
+      },
+    ];
+    for (const image of chunk.images) {
+      content.push({ type: "text", text: `Image of scanned page ${image.page}:` });
+      content.push({ type: "file", mediaType: image.mediaType, data: image.base64 });
+    }
+    return [{ role: "user", content }];
+  };
 }
 
+/** Jeden fragment = dwa równoległe wywołania: przegląd (podsumowanie) i szczegóły (dane). */
 async function analyzeChunk(
   chunk: Chunk,
   chunkCount: number,
@@ -83,22 +118,40 @@ async function analyzeChunk(
   options: AnalyzeOptions,
 ): Promise<ChunkAnalysis> {
   const minItems = chunkCount === 1 ? 3 : 1;
-  return generateValid(
-    async (retryNote) => {
-      const { output } = await generateText({
-        model: options.model,
+  const label = `part ${chunk.index + 1}/${chunkCount}`;
+
+  const [overview, details] = await Promise.all([
+    callModel(
+      {
+        label: `${label} overview`,
         system: SYSTEM_PROMPT,
-        messages: chunkMessages(chunk, chunkCount, fileName, retryNote),
-        output: Output.object({ schema: chunkAnalysisSchema }),
-        temperature: 0,
+        messages: chunkMessages(chunk, chunkCount, fileName, OVERVIEW_TASK),
+        schema: overviewSchema,
+        normalize: normalizeOverview,
+        findProblem: (value) => findOverviewProblem(value, minItems),
+        maxOutputTokens: 3_000,
+      },
+      options,
+    ),
+    callModel(
+      {
+        label: `${label} details`,
+        system: SYSTEM_PROMPT,
+        messages: chunkMessages(chunk, chunkCount, fileName, DETAILS_TASK),
+        schema: detailsSchema,
+        normalize: normalizeDetails,
+        findProblem: findDetailsProblem,
         maxOutputTokens: 4_000,
-        maxRetries: 1,
-        abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-      });
-      return normalizeChunk(output);
-    },
-    (result) => findChunkProblem(result, minItems),
-  );
+      },
+      options,
+    ),
+  ]);
+
+  return {
+    ...overview,
+    ...details,
+    ignoredInstructions: [...overview.ignoredInstructions, ...details.ignoredInstructions],
+  };
 }
 
 async function summarizeChunks(
@@ -106,19 +159,20 @@ async function summarizeChunks(
   chunks: Chunk[],
   options: AnalyzeOptions,
 ): Promise<FinalSummary> {
-  return generateValid(async (retryNote) => {
-    const { output } = await generateText({
-      model: options.model,
+  return callModel(
+    {
+      label: "final summary",
       system: FINAL_SUMMARY_SYSTEM_PROMPT,
-      prompt: buildFinalSummaryPrompt(parts, chunks) + retryNote,
-      output: Output.object({ schema: finalSummarySchema }),
-      temperature: 0,
+      messages: (retryNote) => [
+        { role: "user", content: buildFinalSummaryPrompt(parts, chunks) + retryNote },
+      ],
+      schema: finalSummarySchema,
+      normalize: normalizeFinalSummary,
+      findProblem: findFinalSummaryProblem,
       maxOutputTokens: 1_500,
-      maxRetries: 1,
-      abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-    });
-    return normalizeFinalSummary(output);
-  }, findFinalSummaryProblem);
+    },
+    options,
+  );
 }
 
 function buildSystemWarnings(request: AnalyzeRequest, chunkCount: number): string[] {
@@ -146,6 +200,7 @@ export async function analyzeDocument(
   request: AnalyzeRequest,
   options: AnalyzeOptions,
 ): Promise<AnalysisResult> {
+  const startedAt = Date.now();
   const chunks = splitIntoChunks(request.pages, request.images);
 
   // Fragmenty są niezależne, więc analizujemy je równolegle.
@@ -154,11 +209,15 @@ export async function analyzeDocument(
   );
   const finalSummary = chunks.length > 1 ? await summarizeChunks(parts, chunks, options) : null;
 
-  return mergeChunks({
+  const result = mergeChunks({
     fileName: request.fileName,
     pageCount: request.pageCount,
     chunks: parts,
     finalSummary,
     systemWarnings: buildSystemWarnings(request, chunks.length),
   });
+  console.info(
+    `analysis done: ${request.pageCount} pages, ${chunks.length} part(s), ${Date.now() - startedAt} ms`,
+  );
+  return result;
 }

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ChunkAnalysis } from "./aiSchema.js";
-import { findChunkProblem, mergeChunks, normalizeChunk, uniqueBy } from "./merge.js";
+import {
+  findDetailsProblem,
+  findOverviewProblem,
+  mergeChunks,
+  normalizeDetails,
+  normalizeOverview,
+  uniqueBy,
+} from "./merge.js";
 
 const chunk = (overrides: Partial<ChunkAnalysis> = {}): ChunkAnalysis => ({
   language: "pl",
@@ -33,41 +40,48 @@ describe("uniqueBy", () => {
   });
 });
 
-describe("normalizeChunk", () => {
-  it("trims text, upper-cases currencies and caps list sizes", () => {
-    const normalized = normalizeChunk(
+describe("normalizeOverview / normalizeDetails", () => {
+  it("trims text, upper-cases codes and caps list sizes", () => {
+    const overview = normalizeOverview(
       chunk({
         language: " PL ",
         title: "  ",
-        amounts: [{ value: 5, currency: "pln", context: "  kara  umowna " }],
         keyPoints: Array.from({ length: 9 }, (_, i) => `Punkt ${i}`),
         summarySentences: Array.from({ length: 7 }, (_, i) => `Zdanie ${i}.`),
       }),
     );
-    expect(normalized.language).toBe("pl");
-    expect(normalized.title).toBeNull();
-    expect(normalized.amounts[0]).toEqual({ value: 5, currency: "PLN", context: "kara umowna" });
-    expect(normalized.keyPoints).toHaveLength(7);
-    expect(normalized.summarySentences).toHaveLength(5);
+    expect(overview.language).toBe("pl");
+    expect(overview.title).toBeNull();
+    expect(overview.keyPoints).toHaveLength(7);
+    expect(overview.summarySentences).toHaveLength(5);
+
+    const details = normalizeDetails(
+      chunk({ amounts: [{ value: 5, currency: "pln", context: "  kara  umowna " }] }),
+    );
+    expect(details.amounts[0]).toEqual({ value: 5, currency: "PLN", context: "kara umowna" });
   });
 });
 
-describe("findChunkProblem", () => {
-  it("accepts a valid chunk", () => {
-    expect(findChunkProblem(chunk(), 3)).toBeNull();
+describe("findOverviewProblem / findDetailsProblem", () => {
+  it("accepts a valid answer", () => {
+    expect(findOverviewProblem(chunk(), 3)).toBeNull();
+    expect(findDetailsProblem(chunk())).toBeNull();
   });
 
   it("reports invalid formats so the call can be retried", () => {
-    expect(findChunkProblem(chunk({ date: "12.03.2026" }), 3)).toContain("YYYY-MM-DD");
+    expect(findOverviewProblem(chunk({ date: "12.03.2026" }), 3)).toContain("YYYY-MM-DD");
+    expect(findOverviewProblem(chunk({ summarySentences: ["Jedno."] }), 3)).toContain("3");
     expect(
-      findChunkProblem(chunk({ amounts: [{ value: 1, currency: "zł", context: "x" }] }), 3),
+      findDetailsProblem(chunk({ amounts: [{ value: 1, currency: "zł", context: "x" }] })),
     ).toContain("ISO 4217");
-    expect(findChunkProblem(chunk({ summarySentences: ["Jedno."] }), 3)).toContain("3");
+    expect(findDetailsProblem(chunk({ dates: [{ date: "2026-04", context: "x" }] }))).toContain(
+      "YYYY-MM-DD",
+    );
   });
 
   it("is less strict for parts of a long document", () => {
     expect(
-      findChunkProblem(chunk({ summarySentences: ["Jedno."], keyPoints: ["a"] }), 1),
+      findOverviewProblem(chunk({ summarySentences: ["Jedno."], keyPoints: ["a"] }), 1),
     ).toBeNull();
   });
 });
