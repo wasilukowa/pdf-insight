@@ -22,6 +22,24 @@ import { joinTextItems } from "./pdfText";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+/**
+ * Zasoby, które pdf.js doczytuje tylko w razie potrzeby: dekodery skanów JPEG2000 i JBIG2/CCITT,
+ * mapy znaków dla pism azjatyckich, czcionki standardowe i profil CMYK.
+ * Plugin w vite.config.ts kopiuje je do builda pod <base>/pdfjs/. Bez nich skan JPEG2000
+ * renderuje się jako biała kartka, a model AI dostaje pusty obraz.
+ * Adresy muszą być bezwzględne, bo czyta je worker pdf.js, który ma inny adres bazowy.
+ */
+function resourceOptions() {
+  const root = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href;
+  return {
+    wasmUrl: `${root}wasm/`,
+    cMapUrl: `${root}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${root}standard_fonts/`,
+    iccUrl: `${root}iccs/`,
+  };
+}
+
 export interface ExtractedPdf {
   pageCount: number;
   pages: PageText[];
@@ -83,7 +101,10 @@ function toUserError(error: unknown): UserFacingError {
  * Strony bez warstwy tekstowej, ale z obrazem, renderujemy do JPEG – model je odczyta (F-10).
  */
 export async function extractPdf(file: File): Promise<ExtractedPdf> {
-  const loadingTask = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const loadingTask = getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...resourceOptions(),
+  });
   let pdf;
   try {
     pdf = await loadingTask.promise;
