@@ -7,7 +7,7 @@ import {
   type UserModelMessage,
 } from "ai";
 import type { z } from "zod";
-import type { AnalysisResult, AnalyzeRequest } from "../../src/lib/shared/schema.js";
+import type { AnalysisResult, AnalyzeRequest, PartsProgress } from "../../src/lib/shared/schema.js";
 import { MAX_SCANNED_PAGE_IMAGES } from "../../src/lib/shared/limits.js";
 import {
   detailsSchema,
@@ -194,16 +194,28 @@ function buildSystemWarnings(request: AnalyzeRequest, chunkCount: number): strin
   return warnings;
 }
 
+/**
+ * Cała analiza. onProgress dostaje informację o każdej gotowej części – backend
+ * przekazuje ją przeglądarce, żeby przy długim dokumencie było widać postęp.
+ */
 export async function analyzeDocument(
   request: AnalyzeRequest,
   options: AnalyzeOptions,
+  onProgress: (progress: PartsProgress) => void = () => undefined,
 ): Promise<AnalysisResult> {
   const startedAt = Date.now();
   const chunks = splitIntoChunks(request.pages, request.images);
+  let partsDone = 0;
+  onProgress({ partsDone, parts: chunks.length });
 
   // Fragmenty są niezależne, więc analizujemy je równolegle.
   const parts = await Promise.all(
-    chunks.map((chunk) => analyzeChunk(chunk, chunks.length, request.fileName, options)),
+    chunks.map(async (chunk) => {
+      const part = await analyzeChunk(chunk, chunks.length, request.fileName, options);
+      partsDone++;
+      onProgress({ partsDone, parts: chunks.length });
+      return part;
+    }),
   );
   const finalSummary = chunks.length > 1 ? await summarizeChunks(parts, chunks, options) : null;
 

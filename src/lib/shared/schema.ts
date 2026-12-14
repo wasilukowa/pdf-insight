@@ -89,8 +89,49 @@ export type PageText = z.infer<typeof pageTextSchema>;
 export type PageImage = z.infer<typeof pageImageSchema>;
 export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
 
-/** Odpowiedź backendu: wynik albo komunikat błędu po polsku. */
 /** Błędy, na które przeglądarka reaguje inaczej niż zwykłym „spróbuj ponownie”. */
 export type ApiErrorCode = "budget_exceeded";
 
-export type AnalyzeResponse = { result: AnalysisResult } | { error: string; code?: ApiErrorCode };
+/** Komunikat błędu po polsku (+ kod, jeśli przeglądarka ma zareagować inaczej). */
+export interface ApiError {
+  error: string;
+  code?: ApiErrorCode;
+}
+
+/** Odpowiedź backendu: wynik albo błąd. */
+export type AnalyzeResponse = { result: AnalysisResult } | ApiError;
+
+// ---------------------------------------------------------------------------
+// Postęp analizy na żywo. Gdy przeglądarka wyśle Accept: application/x-ndjson,
+// backend odpowiada strumieniem: jedna linia JSON = jedno zdarzenie.
+// Starsza wersja aplikacji (bez tego nagłówka) dostaje zwykły JSON jak wcześniej.
+// ---------------------------------------------------------------------------
+
+export const STREAM_CONTENT_TYPE = "application/x-ndjson";
+
+/** Ile części dokumentu jest już przeanalizowanych (długie dokumenty dzielimy – F-08). */
+export interface PartsProgress {
+  partsDone: number;
+  parts: number;
+}
+
+export type StreamEvent =
+  | ({ type: "progress" } & PartsProgress)
+  | { type: "result"; result: AnalysisResult }
+  | ({ type: "error"; status: number } & ApiError);
+
+/** Walidacja zdarzeń w przeglądarce. Sam wynik sprawdza osobno analysisResultSchema. */
+export const streamEventSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("progress"),
+    partsDone: z.number().int().nonnegative(),
+    parts: z.number().int().positive(),
+  }),
+  z.object({ type: z.literal("result"), result: z.unknown() }),
+  z.object({
+    type: z.literal("error"),
+    status: z.number().int(),
+    error: z.string(),
+    code: z.literal("budget_exceeded").optional(),
+  }),
+]);

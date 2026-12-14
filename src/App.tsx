@@ -45,7 +45,12 @@ export function App() {
             step={state.status}
             fileName={state.fileName}
             {...(state.status === "analyzing"
-              ? { pageCount: state.pageCount, scannedPages: state.scannedPages }
+              ? {
+                  pageCount: state.pageCount,
+                  scannedPages: state.scannedPages,
+                  parts: state.parts,
+                  partsDone: state.partsDone,
+                }
               : {})}
           />
         )}

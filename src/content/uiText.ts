@@ -28,7 +28,16 @@ export const UI_TEXT: UiText = {
     },
     readingHint: "Tekst odczytuję w Twojej przeglądarce.",
     analyzingHint: (pageCount, scannedPages) =>
-      `Dokument ma ${pageCount} str.${scannedPages > 0 ? `, w tym ${scannedPages} skan(y) odczytywane z obrazu` : ""}. Zwykle trwa to 5–20 sekund.`,
+      `Dokument ma ${pageCount} str.${scannedPages > 0 ? `, w tym ${scannedPages} skan(y) odczytywane z obrazu` : ""}.`,
+    timeHint: (parts) =>
+      parts > 1
+        ? `To długi dokument – analizuję go w ${parts} częściach jednocześnie. Zwykle trwa to 20–40 sekund.`
+        : "Zwykle trwa to 5–20 sekund.",
+    partsLabel: "Postęp analizy części dokumentu",
+    partsStatus: (partsDone, parts) =>
+      partsDone < parts
+        ? `Gotowe części: ${partsDone} z ${parts}.`
+        : "Wszystkie części gotowe – łączę je w jedno podsumowanie…",
   },
   error: {
     title: "Nie udało się przeanalizować pliku",

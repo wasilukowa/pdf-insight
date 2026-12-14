@@ -1,6 +1,7 @@
 // Lokalny serwer backendu bez Vercel CLI: `npm run dev:api` (port 3000).
 // Tłumaczy żądanie Node (http) na Web API Request i woła ten sam handler co Vercel.
 import { createServer } from "node:http";
+import { Readable } from "node:stream";
 import handler from "../api/analyze.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -30,7 +31,9 @@ createServer((incoming, outgoing) => {
           : new Response("Not found", { status: 404 });
 
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
-      outgoing.end(Buffer.from(await response.arrayBuffer()));
+      // Strumień postępu przekazujemy na bieżąco, nie dopiero po zakończeniu analizy.
+      if (response.body) Readable.fromWeb(response.body).pipe(outgoing);
+      else outgoing.end();
     })();
   });
 }).listen(PORT, () => {

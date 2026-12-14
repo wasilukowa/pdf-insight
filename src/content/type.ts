@@ -23,6 +23,9 @@ export interface UiText {
     steps: Record<AnalysisStep, string>;
     readingHint: string;
     analyzingHint: (pageCount: number, scannedPages: number) => string;
+    timeHint: (parts: number) => string;
+    partsLabel: string;
+    partsStatus: (partsDone: number, parts: number) => string;
   };
   error: {
     title: string;

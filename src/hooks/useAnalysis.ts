@@ -3,6 +3,7 @@ import { requestAnalysis } from "../api/analyzeClient";
 import type { AnalysisState } from "../contracts/analysis";
 import { isRetryable, toUserMessage, UserFacingError } from "../lib/errors";
 import { hasPdfSignature, validatePdfFile } from "../lib/fileValidation";
+import { estimateParts } from "../lib/parts";
 import type { AnalysisResult } from "../lib/shared/schema";
 
 /**
@@ -52,8 +53,15 @@ export function useAnalysis(onResult: (result: AnalysisResult) => void) {
           fileName: file.name,
           pageCount: extracted.pageCount,
           scannedPages: extracted.images.length,
+          parts: estimateParts(extracted.pages),
+          partsDone: null,
         });
-        const result = await requestAnalysis({ fileName: file.name, ...extracted });
+        const result = await requestAnalysis({ fileName: file.name, ...extracted }, (progress) => {
+          if (isStale()) return;
+          setState((current) =>
+            current.status === "analyzing" ? { ...current, ...progress } : current,
+          );
+        });
         if (isStale()) return;
 
         setState({ status: "done", result });

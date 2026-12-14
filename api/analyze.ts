@@ -1,5 +1,9 @@
 import { MAX_REQUEST_BYTES } from "../src/lib/shared/limits.js";
-import { analyzeRequestSchema } from "../src/lib/shared/schema.js";
+import {
+  analyzeRequestSchema,
+  type AnalyzeRequest,
+  type PartsProgress,
+} from "../src/lib/shared/schema.js";
 import { describeAnalysisError, isBudgetExceeded } from "./_lib/aiErrors.js";
 import { analyzeDocument } from "./_lib/analyzeDocument.js";
 import {
@@ -8,6 +12,8 @@ import {
   isAllowedOrigin,
   isRateLimited,
   jsonResponse,
+  streamResponse,
+  wantsStream,
 } from "./_lib/http.js";
 
 // POST /api/analyze – jedyny endpoint backendu (Vercel Function).
@@ -15,6 +21,19 @@ import {
 // uwierzytelnia funkcję przez OIDC, lokalnie przez AI_GATEWAY_API_KEY z .env.
 
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+
+const runAnalysis = (request: AnalyzeRequest, onProgress?: (progress: PartsProgress) => void) =>
+  analyzeDocument(request, { model: process.env.AI_MODEL ?? DEFAULT_MODEL }, onProgress);
+
+/** Błąd analizy: do logów Vercela pełna informacja, do przeglądarki tylko komunikat po polsku. */
+function reportAnalysisError(error: unknown) {
+  if (isBudgetExceeded(error)) {
+    console.warn("AI Gateway budget exceeded – analysis refused");
+  } else {
+    console.error("Analysis failed:", error);
+  }
+  return describeAnalysisError(error);
+}
 
 function handleOptions(request: Request): Response {
   const origin = request.headers.get("origin");
@@ -62,18 +81,26 @@ async function handlePost(request: Request): Promise<Response> {
     return jsonResponse({ error: message }, 400, origin);
   }
 
-  try {
-    const result = await analyzeDocument(parsed.data, {
-      model: process.env.AI_MODEL ?? DEFAULT_MODEL,
+  // Nowa wersja aplikacji: postęp na żywo (ważne przy długich dokumentach – F-08).
+  if (wantsStream(request)) {
+    return streamResponse(origin, async (send) => {
+      try {
+        const result = await runAnalysis(parsed.data, (progress) =>
+          send({ type: "progress", ...progress }),
+        );
+        send({ type: "result", result });
+      } catch (error) {
+        const { status, body } = reportAnalysisError(error);
+        send({ type: "error", status, ...body });
+      }
     });
+  }
+
+  try {
+    const result = await runAnalysis(parsed.data);
     return jsonResponse({ result }, 200, origin);
   } catch (error) {
-    if (isBudgetExceeded(error)) {
-      console.warn("AI Gateway budget exceeded – analysis refused");
-    } else {
-      console.error("Analysis failed:", error);
-    }
-    const { status, body } = describeAnalysisError(error);
+    const { status, body } = reportAnalysisError(error);
     return jsonResponse(body, status, origin);
   }
 }

@@ -30,6 +30,8 @@ export interface AnalysisProgressProps {
   fileName: string;
   pageCount?: number;
   scannedPages?: number;
+  parts?: number;
+  partsDone?: number | null;
 }
 
 export interface ErrorPanelProps {

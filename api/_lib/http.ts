@@ -1,4 +1,8 @@
-import type { AnalyzeResponse } from "../../src/lib/shared/schema.js";
+import {
+  STREAM_CONTENT_TYPE,
+  type AnalyzeResponse,
+  type StreamEvent,
+} from "../../src/lib/shared/schema.js";
 
 // ---------------------------------------------------------------------------
 // CORS – przeglądarka może wołać API tylko z domeny demo (i localhost w dev).
@@ -22,7 +26,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Accept",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -37,6 +41,41 @@ export function jsonResponse(
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...corsHeaders(origin),
+    },
+  });
+}
+
+/** Czy przeglądarka prosi o postęp na żywo (nowa wersja aplikacji)? */
+export const wantsStream = (request: Request): boolean =>
+  (request.headers.get("accept") ?? "").includes(STREAM_CONTENT_TYPE);
+
+/**
+ * Odpowiedź strumieniowa (NDJSON): status 200 idzie od razu, a zdarzenia – postęp,
+ * wynik albo błąd – w kolejnych liniach. Funkcja `run` dostaje `send` do wysyłania zdarzeń.
+ */
+export function streamResponse(
+  origin: string | null,
+  run: (send: (event: StreamEvent) => void) => Promise<void>,
+): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: StreamEvent) =>
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      try {
+        await run(send);
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": `${STREAM_CONTENT_TYPE}; charset=utf-8`,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       ...corsHeaders(origin),

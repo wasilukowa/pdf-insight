@@ -386,6 +386,39 @@ a {
 .progress__hint {
   color: var(--color-muted);
   font-size: 0.875rem;
+  max-width: 46ch;
+}
+
+.progress__parts {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: min(100%, 320px);
+}
+
+.progress__bar {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  overflow: hidden;
+}
+
+.progress__bar::-webkit-progress-bar {
+  background: var(--color-primary-soft);
+}
+
+.progress__bar::-webkit-progress-value {
+  background: var(--color-primary);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.progress__bar::-moz-progress-bar {
+  background: var(--color-primary);
+  border-radius: 999px;
 }
 
 .spinner {

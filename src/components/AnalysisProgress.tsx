@@ -13,8 +13,13 @@ export function AnalysisProgress({
   fileName,
   pageCount,
   scannedPages = 0,
+  parts = 1,
+  partsDone = null,
 }: AnalysisProgressProps) {
   const activeIndex = STEP_ORDER.indexOf(step);
+  const isAnalyzing = step === "analyzing" && pageCount !== undefined;
+  // Pasek postępu tylko dla długich dokumentów – krótki ma jedną część.
+  const showParts = isAnalyzing && parts > 1 && partsDone !== null;
 
   return (
     <section className="card progress" aria-busy="true" aria-live="polite">
@@ -39,10 +44,20 @@ export function AnalysisProgress({
         ))}
       </ol>
       <p className="progress__hint">
-        {step === "analyzing" && pageCount !== undefined
-          ? TEXT.analyzingHint(pageCount, scannedPages)
-          : TEXT.readingHint}
+        {isAnalyzing ? TEXT.analyzingHint(pageCount, scannedPages) : TEXT.readingHint}
+        {isAnalyzing && ` ${TEXT.timeHint(parts)}`}
       </p>
+      {showParts && (
+        <div className="progress__parts">
+          <progress
+            className="progress__bar"
+            max={parts}
+            value={partsDone}
+            aria-label={TEXT.partsLabel}
+          />
+          <p className="progress__hint">{TEXT.partsStatus(partsDone, parts)}</p>
+        </div>
+      )}
     </section>
   );
 }

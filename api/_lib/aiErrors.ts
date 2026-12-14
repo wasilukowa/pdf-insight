@@ -1,4 +1,4 @@
-import type { AnalyzeResponse } from "../../src/lib/shared/schema.js";
+import type { ApiError } from "../../src/lib/shared/schema.js";
 import { isRecord } from "../../src/utility/index.js";
 
 // Zamiana błędów z analizy na odpowiedź HTTP z komunikatem po polsku.
@@ -29,7 +29,7 @@ export function isBudgetExceeded(error: unknown, depth = 0): boolean {
   return nested.some((inner) => isBudgetExceeded(inner, depth + 1));
 }
 
-export function describeAnalysisError(error: unknown): { status: number; body: AnalyzeResponse } {
+export function describeAnalysisError(error: unknown): { status: number; body: ApiError } {
   if (error instanceof InvalidAiOutputError) {
     return {
       status: 502,
