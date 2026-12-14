@@ -18,6 +18,7 @@ import {
 } from "./shared/limits";
 import type { PageImage, PageText } from "./shared/schema";
 import { UserFacingError } from "./errors";
+import { joinTextItems } from "./pdfText";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -40,14 +41,7 @@ const IMAGE_OPS = new Set<number>([
 
 async function readPageText(page: PDFPageProxy): Promise<string> {
   const content = await page.getTextContent();
-  const raw = content.items
-    .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : ""))
-    .join("");
-  return raw
-    .replace(/[ \t]+/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return joinTextItems(content.items.filter((item) => "str" in item));
 }
 
 /** Czy na stronie jest obraz (skan)? Pustych stron nie ma sensu wysyłać do OCR. */
