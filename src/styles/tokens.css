@@ -1,0 +1,36 @@
+/* Design tokens – kolory, typografia i odstępy w jednym miejscu.
+   Kontrasty tekstu sprawdzone pod WCAG AA (min. 4.5:1). */
+:root {
+  --color-bg: #f4f3ee;
+  --color-surface: #ffffff;
+  --color-ink: #191b22;
+  --color-muted: #555b6b;
+  --color-line: #dedbd2;
+
+  --color-primary: #1f3d7a;
+  --color-primary-hover: #17305f;
+  --color-primary-soft: #e8eef9;
+  --color-focus: #2f6fed;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-warning-ink: #6b4500;
+  --color-warning-soft: #fff4d6;
+  --color-warning-line: #efd38a;
+  --color-success: #1d7a4a;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgb(25 27 34 / 6%), 0 4px 16px rgb(25 27 34 / 4%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+}
