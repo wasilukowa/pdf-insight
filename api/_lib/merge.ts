@@ -6,6 +6,7 @@ import {
   isIsoLanguage,
   type AnalysisResult,
 } from "../../src/lib/shared/schema.js";
+import { InvalidAiOutputError } from "./aiErrors.js";
 import type { ChunkAnalysis, Details, FinalSummary, Overview } from "./aiSchema.js";
 
 // Łączenie i porządkowanie odpowiedzi modelu. Wszystko tutaj jest deterministyczne
@@ -181,5 +182,9 @@ export function mergeChunks(input: MergeInput): AnalysisResult {
     warnings: [...input.systemWarnings, ...injectionWarnings],
   };
 
-  return analysisResultSchema.parse(candidate);
+  // Ostatnia bramka: wynik musi spełniać schemat z briefu. Błąd tutaj to wina odpowiedzi
+  // modelu, więc zgłaszamy go jako „niepoprawne dane AI”, a nie awarię usługi.
+  const parsed = analysisResultSchema.safeParse(candidate);
+  if (!parsed.success) throw new InvalidAiOutputError(z.prettifyError(parsed.error));
+  return parsed.data;
 }

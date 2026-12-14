@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { InvalidAiOutputError } from "./aiErrors.js";
 import type { ChunkAnalysis } from "./aiSchema.js";
 import {
   findDetailsProblem,
@@ -135,6 +136,6 @@ describe("mergeChunks", () => {
   });
 
   it("throws when the merged result does not match the schema", () => {
-    expect(() => merge([chunk({ keyPoints: ["tylko jeden"] })])).toThrow();
+    expect(() => merge([chunk({ keyPoints: ["tylko jeden"] })])).toThrow(InvalidAiOutputError);
   });
 });

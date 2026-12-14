@@ -45,8 +45,11 @@ Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkow
 2. **Skany przez model z obsługą obrazu zamiast Tesseract.** Strony bez warstwy tekstowej (np. podpisany aneks) są renderowane do JPEG i wysyłane razem z tekstem. Model czyta je w kontekście całego dokumentu – w umowie testowej poprawnie odczytuje aneks zmieniający abonament. Limit: 4 skany na dokument.
 3. **Dwa równoległe wywołania AI.** Przegląd (typ, tytuł, data, podsumowanie, punkty) i szczegóły (podmioty, kwoty, daty, słowa kluczowe) mają osobne, mniejsze schematy. Całość jest ~2× szybsza niż jedno duże wywołanie, a ponowna próba dotyczy tylko błędnej części.
 4. **Podsumowanie jako lista zdań.** Model zwraca `summarySentences: string[]`, które łączymy w `summary`. Dzięki temu „3–5 zdań” da się sprawdzić dokładnie – liczenie kropek nie działa w polskich tekstach („sp. z o.o.”, „12.03.2026 r.”).
-5. **Dwa poziomy schematu.** Model dostaje prosty schemat (same typy i opisy), a odpowiedź sprawdzamy ostrzejszym (ISO 8601, ISO 4217, ISO 639-1, liczba pozycji). Nie każdy dostawca obsługuje regexy i limity w JSON Schema.
-6. **Brak klucza API w ogóle.** Na Vercelu funkcja uwierzytelnia się w AI Gateway przez OIDC, więc żaden klucz nie jest przechowywany ani w repo, ani w zmiennych środowiskowych produkcji.
+5. **Walidacja odpowiedzi AI (Zod) w trzech miejscach.**
+   - AI SDK (`Output.object`) parsuje odpowiedź schematem Zod podanym modelowi (`api/_lib/aiSchema.ts`) – prosty schemat, bo nie każdy dostawca obsługuje regexy i limity w JSON Schema.
+   - Ostrzejsze reguły (ISO 8601, ISO 4217, ISO 639-1, liczba zdań i punktów) sprawdzają `find*Problem` w `api/_lib/merge.ts`. Błędna odpowiedź → **1 ponowna próba** z opisem błędu dla modelu, potem komunikat błędu (502).
+   - Złożony wynik przechodzi `analysisResultSchema` (`src/lib/shared/schema.ts`) na backendzie, a ten sam schemat sprawdza go jeszcze raz w przeglądarce przed wyświetleniem.
+6. **„Klucz w sekretach” – bez długoterminowego klucza.** Na Vercelu funkcja uwierzytelnia się w AI Gateway tokenem OIDC, który Vercel sam wstrzykuje do środowiska funkcji i rotuje. To ten sam model co sekret po stronie backendu, tylko bez klucza, który mógłby wyciec. Kod obsługuje też klasyczny wariant: zmienna `AI_GATEWAY_API_KEY` dodana w Vercelu jako zmienna typu Sensitive ma pierwszeństwo przed OIDC (tak działa lokalnie, z `.env`).
 7. **Model:** `anthropic/claude-haiku-5.5` – szybki, tani (ok. 2 grosze za analizę umowy testowej), obsługuje obrazy i structured output. Można zmienić zmienną `AI_MODEL` bez zmian w kodzie.
 
 ### Format wyniku
@@ -73,9 +76,19 @@ Zgodny z sekcją 04 briefu, z jednym **dodanym** polem `warnings` (brief pozwala
 }
 ```
 
+## Pułapki GitHub Pages (z briefu)
+
+| Pułapka                          | Rozwiązanie                                                                                                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base: '/<repo>/'`               | `vite.config.ts`: `base: "/pdf-insight/"` przy buildzie (lokalnie `/`).                                                                                               |
+| Routing: HashRouter lub 404.html | Aplikacja ma jeden widok i nie używa routera – stan jest w pamięci, więc odświeżenie zawsze trafia w `/pdf-insight/`. Router, a z nim HashRouter, nie jest potrzebny. |
+| Adres API w `VITE_API_URL`       | Ustawiany w kroku build w `.github/workflows/deploy.yml`, typowany w `src/vite-env.d.ts`. To tylko publiczny adres – żaden sekret nie trafia do bundla.               |
+| Ścieżka do workera pdf.js        | `import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"` – Vite dokleja prefiks `/pdf-insight/`. Sprawdzone na demo: worker ładuje się jako osobny wątek.    |
+| Cache po wdrożeniu (dodatkowo)   | Pages trzyma stronę w cache ok. 10 min, a wdrożenie usuwa stare pliki JS. Karta otwarta przed wdrożeniem dostaje prośbę o odświeżenie zamiast ogólnego błędu.         |
+
 ## Bezpieczeństwo
 
-- **Klucz API nigdy we frontendzie ani w historii Git** – produkcja używa OIDC, lokalny klucz tylko w `.env` (w `.gitignore`).
+- **Klucz API nigdy we frontendzie ani w historii Git** – produkcja używa OIDC (sekret zarządzany przez Vercel), lokalny klucz tylko w `.env` (w `.gitignore`). Bundle na Pages zawiera tylko publiczny adres API.
 - **CORS** – API odpowiada tylko domenie `https://wasilukowa.github.io` (zmienna `ALLOWED_ORIGINS`). Żądania z innych domen dostają 403.
 - **Limit żądań** – 8 analiz na minutę na IP w funkcji (`api/_lib/http.ts`) oraz limit rozmiaru żądania (4,2 MB), liczby stron, znaków i skanów (`src/lib/shared/limits.ts`).
 - **Limit kosztów** – projekt ma w AI Gateway budżet 10 USD miesięcznie. Po jego wyczerpaniu bramka zwraca 402, API odpowiada 503 z kodem `budget_exceeded`, a użytkownik widzi komunikat, że nowe analizy są chwilowo wstrzymane (bez przycisku „Spróbuj ponownie”, który i tak by nie pomógł). Obsługa: `api/_lib/aiErrors.ts`.
