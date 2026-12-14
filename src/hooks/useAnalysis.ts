@@ -14,6 +14,22 @@ export type AnalysisState =
   | { status: "done"; result: AnalysisResult }
   | { status: "error"; message: string; canRetry: boolean };
 
+/**
+ * pdf.js jest duży – ładujemy go dopiero, gdy użytkownik wybierze plik.
+ * Każde wdrożenie na GitHub Pages usuwa stare pliki JS, więc karta otwarta przed
+ * wdrożeniem nie doładuje modułu. Zamiast „Coś poszło nie tak” prosimy o odświeżenie.
+ */
+async function loadPdfModule() {
+  try {
+    return await import("../lib/pdf");
+  } catch {
+    throw new UserFacingError(
+      "Aplikacja została właśnie zaktualizowana. Odśwież stronę (F5) i wgraj plik ponownie.",
+      { retryable: false },
+    );
+  }
+}
+
 export function useAnalysis(onResult: (result: AnalysisResult) => void) {
   const [state, setState] = useState<AnalysisState>({ status: "idle" });
   const lastFile = useRef<File | null>(null);
@@ -36,8 +52,7 @@ export function useAnalysis(onResult: (result: AnalysisResult) => void) {
         if (!(await hasPdfSignature(file))) {
           throw new UserFacingError("Plik ma rozszerzenie .pdf, ale nie jest poprawnym PDF-em.");
         }
-        // pdf.js jest duży – ładujemy go dopiero, gdy użytkownik wybierze plik.
-        const { extractPdf } = await import("../lib/pdf");
+        const { extractPdf } = await loadPdfModule();
         const extracted = await extractPdf(file);
         if (isStale()) return;
 
