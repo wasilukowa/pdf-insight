@@ -1,0 +1,99 @@
+import { MAX_REQUEST_BYTES } from "../src/lib/shared/limits.js";
+import { analyzeRequestSchema } from "../src/lib/shared/schema.js";
+import { analyzeDocument, InvalidAiOutputError } from "./_lib/analyzeDocument.js";
+import {
+  corsHeaders,
+  getClientKey,
+  isAllowedOrigin,
+  isRateLimited,
+  jsonResponse,
+} from "./_lib/http.js";
+
+// POST /api/analyze – jedyny endpoint backendu (Vercel Function).
+// Klucz do AI nigdy nie trafia do przeglądarki: na Vercelu AI Gateway
+// uwierzytelnia funkcję przez OIDC, lokalnie przez AI_GATEWAY_API_KEY z .env.
+
+const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+
+function handleOptions(request: Request): Response {
+  const origin = request.headers.get("origin");
+  return new Response(null, {
+    status: isAllowedOrigin(origin) ? 204 : 403,
+    headers: corsHeaders(origin),
+  });
+}
+
+async function handlePost(request: Request): Promise<Response> {
+  const origin = request.headers.get("origin");
+
+  if (!isAllowedOrigin(origin)) {
+    return jsonResponse({ error: "Brak dostępu z tej domeny." }, 403, origin);
+  }
+
+  if (isRateLimited(getClientKey(request))) {
+    return jsonResponse(
+      { error: "Za dużo analiz w krótkim czasie. Odczekaj minutę i spróbuj ponownie." },
+      429,
+      origin,
+    );
+  }
+
+  // Limit rozmiaru: najpierw nagłówek (tanie odrzucenie), potem faktyczna treść.
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_REQUEST_BYTES) {
+    return jsonResponse({ error: "Plik jest zbyt duży do analizy." }, 413, origin);
+  }
+  const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody) > MAX_REQUEST_BYTES) {
+    return jsonResponse({ error: "Plik jest zbyt duży do analizy." }, 413, origin);
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse({ error: "Niepoprawne dane żądania." }, 400, origin);
+  }
+
+  const parsed = analyzeRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Niepoprawne dane żądania.";
+    return jsonResponse({ error: message }, 400, origin);
+  }
+
+  try {
+    const result = await analyzeDocument(parsed.data, {
+      model: process.env.AI_MODEL ?? DEFAULT_MODEL,
+    });
+    return jsonResponse({ result }, 200, origin);
+  } catch (error) {
+    console.error("Analysis failed:", error);
+    if (error instanceof InvalidAiOutputError) {
+      return jsonResponse(
+        {
+          error:
+            "Model AI zwrócił niepoprawne dane, także przy ponownej próbie. Spróbuj jeszcze raz.",
+        },
+        502,
+        origin,
+      );
+    }
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      return jsonResponse({ error: "Analiza trwała zbyt długo. Spróbuj ponownie." }, 504, origin);
+    }
+    return jsonResponse(
+      { error: "Usługa AI jest chwilowo niedostępna. Spróbuj ponownie za chwilę." },
+      502,
+      origin,
+    );
+  }
+}
+
+// Sygnatura Web API dla Vercel Functions (bez frameworka): jeden handler, routing po metodzie.
+export default {
+  fetch(request: Request): Response | Promise<Response> {
+    if (request.method === "POST") return handlePost(request);
+    if (request.method === "OPTIONS") return handleOptions(request);
+    return new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } });
+  },
+};
