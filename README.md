@@ -3,7 +3,7 @@
 Wgraj plik PDF – w kilka sekund dostaniesz krótkie podsumowanie i uporządkowane dane (JSON) do pobrania.
 
 - **Demo:** https://wasilukowa.github.io/pdf-insight/
-- **Backend (API):** https://pdf-insight-api-gamma.vercel.app/api/analyze
+- **Backend (API):** `POST https://pdf-insight-api-gamma.vercel.app/api/analyze` (adres główny przekierowuje do demo)
 
 ![Zrzut ekranu – wynik analizy umowy testowej](docs/screenshot.jpg)
 

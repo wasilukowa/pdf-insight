@@ -5,6 +5,15 @@
   "buildCommand": "npm run typecheck",
   "outputDirectory": "public",
   "functions": {
-    "api/analyze.ts": { "maxDuration": 60 }
-  }
+    "api/analyze.ts": {
+      "maxDuration": 60
+    }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://wasilukowa.github.io/pdf-insight/",
+      "permanent": false
+    }
+  ]
 }

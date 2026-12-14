@@ -94,6 +94,13 @@ export default {
   fetch(request: Request): Response | Promise<Response> {
     if (request.method === "POST") return handlePost(request);
     if (request.method === "OPTIONS") return handleOptions(request);
-    return new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } });
+    // Np. ktoś otworzył adres API w przeglądarce – zamiast pustej strony krótka informacja.
+    const response = jsonResponse(
+      { error: "To jest API aplikacji PDF Insight – przyjmuje tylko żądania POST z aplikacji." },
+      405,
+      request.headers.get("origin"),
+    );
+    response.headers.set("Allow", "POST, OPTIONS");
+    return response;
   },
 };
