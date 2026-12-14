@@ -18,5 +18,5 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["api", "scripts", "src/lib/shared"]
+  "include": ["api", "scripts", "src/lib/shared", "src/utility"]
 }

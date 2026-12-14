@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type DragEvent } from "react";
+import { UI_TEXT } from "../content/uiText";
+import type { FileDropzoneProps } from "../contracts/ui";
 import { cn } from "../lib/cn";
+import { MAX_FILE_BYTES } from "../lib/shared/limits";
 import { Icon } from "./Icon";
 
-interface FileDropzoneProps {
-  onFile: (file: File) => void;
-}
+const TEXT = UI_TEXT.upload;
+const MAX_MEGABYTES = MAX_FILE_BYTES / (1024 * 1024);
 
 /** Krok 1: wgranie PDF – przeciągnij i upuść albo wybierz z dysku (także klawiaturą). */
 export function FileDropzone({ onFile }: FileDropzoneProps) {
@@ -35,19 +37,19 @@ export function FileDropzone({ onFile }: FileDropzoneProps) {
           <Icon name="upload" size={28} />
         </span>
         <h1 id={`${hintId}-title`} className="dropzone__title">
-          Przeciągnij tutaj plik PDF
+          {TEXT.title}
         </h1>
-        <p className="dropzone__or">albo</p>
+        <p className="dropzone__or">{TEXT.or}</p>
         <button
           type="button"
           className="button button--primary"
           onClick={() => inputRef.current?.click()}
           aria-describedby={`${hintId} ${noticeId}`}
         >
-          Wybierz plik z dysku
+          {TEXT.chooseFile}
         </button>
         <p id={hintId} className="dropzone__hint">
-          Tylko PDF, maksymalnie 10 MB
+          {TEXT.hint(MAX_MEGABYTES)}
         </p>
         <input
           ref={inputRef}
@@ -64,12 +66,7 @@ export function FileDropzone({ onFile }: FileDropzoneProps) {
       </div>
       <p id={noticeId} className="notice">
         <Icon name="info" size={18} />
-        <span>
-          Tekst dokumentu (a strony będące skanami – jako obraz) zostanie wysłany do modelu AI
-          Claude (Anthropic) przez Vercel AI Gateway, żeby przygotować podsumowanie. Nie wgrywaj
-          plików z danymi, których nie możesz udostępnić. Wyniki zapisują się tylko w tej
-          przeglądarce.
-        </span>
+        <span>{TEXT.aiNotice}</span>
       </p>
     </section>
   );

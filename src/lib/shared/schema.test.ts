@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  analysisResultSchema,
-  analyzeRequestSchema,
-  isIsoCurrency,
-  isIsoDate,
-  isIsoLanguage,
-  type AnalysisResult,
-} from "./schema.js";
+import { analysisResultSchema, analyzeRequestSchema, type AnalysisResult } from "./schema.js";
 
 const validResult: AnalysisResult = {
   document: {
@@ -31,32 +24,6 @@ const withChanges = (changes: (result: AnalysisResult) => void): unknown => {
   changes(copy);
   return copy;
 };
-
-describe("validators", () => {
-  it("accepts real ISO 8601 dates only", () => {
-    expect(isIsoDate("2026-03-12")).toBe(true);
-    expect(isIsoDate("2024-02-29")).toBe(true);
-    expect(isIsoDate("2026-02-30")).toBe(false);
-    expect(isIsoDate("12.03.2026")).toBe(false);
-    expect(isIsoDate("2026-3-12")).toBe(false);
-  });
-
-  it("accepts ISO 4217 currency codes only", () => {
-    expect(isIsoCurrency("PLN")).toBe(true);
-    expect(isIsoCurrency("EUR")).toBe(true);
-    expect(isIsoCurrency("pln")).toBe(false);
-    expect(isIsoCurrency("zł")).toBe(false);
-    expect(isIsoCurrency("ABC")).toBe(false);
-  });
-
-  it("accepts ISO 639-1 language codes only", () => {
-    expect(isIsoLanguage("pl")).toBe(true);
-    expect(isIsoLanguage("en")).toBe(true);
-    expect(isIsoLanguage("pol")).toBe(false);
-    expect(isIsoLanguage("PL")).toBe(false);
-    expect(isIsoLanguage("xx")).toBe(false);
-  });
-});
 
 describe("analysisResultSchema", () => {
   it("accepts the example result from the brief", () => {

@@ -10,6 +10,7 @@
   --color-primary: #1f3d7a;
   --color-primary-hover: #17305f;
   --color-primary-soft: #e8eef9;
+  --color-on-primary: #ffffff;
   --color-focus: #2f6fed;
 
   --color-danger: #b42318;
@@ -18,6 +19,9 @@
   --color-warning-soft: #fff4d6;
   --color-warning-line: #efd38a;
   --color-success: #1d7a4a;
+
+  --color-code-bg: #14161c;
+  --color-code-ink: #e7e9ee;
 
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;

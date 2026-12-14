@@ -1,22 +1,19 @@
-import type { AnalysisResult } from "../../lib/shared/schema";
+import { UI_TEXT } from "../../content/uiText";
+import type { EntitiesCardProps } from "../../contracts/ui";
 import { ChipList } from "./ChipList";
 
-export function EntitiesCard({
-  entities,
-  keywords,
-}: {
-  entities: AnalysisResult["entities"];
-  keywords: string[];
-}) {
+const TEXT = UI_TEXT.result.entities;
+
+export function EntitiesCard({ entities, keywords }: EntitiesCardProps) {
   return (
     <section className="card section" aria-labelledby="entities-title">
       <h2 id="entities-title" className="section__title">
-        Podmioty i słowa kluczowe
+        {TEXT.title}
       </h2>
       <div className="entities">
-        <ChipList title="Organizacje" items={entities.organizations} />
-        <ChipList title="Osoby" items={entities.people} />
-        <ChipList title="Słowa kluczowe" items={keywords} />
+        <ChipList title={TEXT.organizations} items={entities.organizations} />
+        <ChipList title={TEXT.people} items={entities.people} />
+        <ChipList title={TEXT.keywords} items={keywords} />
       </div>
     </section>
   );

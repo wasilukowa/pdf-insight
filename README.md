@@ -150,14 +150,19 @@ api/
   analyze.ts            endpoint POST /api/analyze (Vercel Function)
   _lib/                 logika backendu (pliki z _ nie są osobnymi funkcjami)
 src/
-  components/           UI (małe komponenty, wynik w components/result/)
+  components/           UI – małe komponenty, wynik w components/result/
+  contracts/            typy propsów i stanu analizy
+  content/              wszystkie teksty interfejsu (uiText.ts) i ich typ
   hooks/useAnalysis.ts  przepływ: odczyt → analiza → wynik/błąd
   api/analyzeClient.ts  klient backendu
-  lib/                  pdf.js, historia, formatowanie, pobieranie JSON
+  lib/                  pdf.js, historia, formatowanie, pobieranie/kopiowanie JSON
   lib/shared/           schemat Zod i limity wspólne z backendem
-  styles/               tokeny i style
+  utility/              type guardy i walidatory ISO (wspólne z backendem)
+  styles/               tokeny (zmienne CSS) i style
 scripts/dev-api.ts      lokalny serwer backendu
 ```
+
+Zasady: logika poza komponentami, typy w `contracts/` (typy wyniku wynikają ze schematu Zod – jedno źródło prawdy dla frontu i backendu), teksty w `content/`, kolory tylko jako zmienne w `styles/tokens.css`, warunkowe klasy przez `cn()`.
 
 ## Znane ograniczenia
 

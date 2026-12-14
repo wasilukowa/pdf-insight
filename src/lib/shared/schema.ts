@@ -5,31 +5,7 @@ import {
   MAX_SCANNED_PAGE_IMAGES,
   MAX_TOTAL_TEXT_CHARS,
 } from "./limits.js";
-
-// ---------------------------------------------------------------------------
-// Walidatory formatów (ISO 8601, ISO 4217, ISO 639-1)
-// ---------------------------------------------------------------------------
-
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** RRRR-MM-DD i prawdziwa data kalendarzowa (odrzuca np. 2026-02-30). */
-export const isIsoDate = (value: string): boolean => {
-  if (!ISO_DATE_PATTERN.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-};
-
-const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
-
-/** Trzyliterowy kod waluty ISO 4217 znany przeglądarce/Node (PLN, EUR, USD…). */
-export const isIsoCurrency = (value: string): boolean =>
-  /^[A-Z]{3}$/.test(value) && KNOWN_CURRENCIES.has(value);
-
-const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
-
-/** Dwuliterowy kod języka ISO 639-1 (pl, en, de…). */
-export const isIsoLanguage = (value: string): boolean =>
-  /^[a-z]{2}$/.test(value) && languageNames.of(value) !== undefined;
+import { isIsoCurrency, isIsoDate, isIsoLanguage } from "../../utility/index.js";
 
 // ---------------------------------------------------------------------------
 // Wynik analizy – format z briefu (sekcja 04). Pola można dodawać, nie usuwać.

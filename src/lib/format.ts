@@ -1,14 +1,4 @@
-import type { DocumentType } from "./shared/schema";
-
 const UI_LOCALE = "pl-PL";
-
-export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-  faktura: "Faktura",
-  umowa: "Umowa",
-  oferta: "Oferta",
-  raport: "Raport",
-  inne: "Inny dokument",
-};
 
 const languageNames = new Intl.DisplayNames([UI_LOCALE], { type: "language" });
 

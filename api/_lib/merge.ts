@@ -1,11 +1,6 @@
 import { z } from "zod";
-import {
-  analysisResultSchema,
-  isIsoCurrency,
-  isIsoDate,
-  isIsoLanguage,
-  type AnalysisResult,
-} from "../../src/lib/shared/schema.js";
+import { analysisResultSchema, type AnalysisResult } from "../../src/lib/shared/schema.js";
+import { isIsoCurrency, isIsoDate, isIsoLanguage } from "../../src/utility/index.js";
 import { InvalidAiOutputError } from "./aiErrors.js";
 import type { ChunkAnalysis, Details, FinalSummary, Overview } from "./aiSchema.js";
 

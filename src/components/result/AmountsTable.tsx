@@ -1,12 +1,15 @@
+import { UI_TEXT } from "../../content/uiText";
+import type { AmountsTableProps } from "../../contracts/ui";
 import { formatAmount } from "../../lib/format";
-import type { AnalysisResult } from "../../lib/shared/schema";
 import { EmptyValue } from "./EmptyValue";
 
-export function AmountsTable({ amounts }: { amounts: AnalysisResult["amounts"] }) {
+const TEXT = UI_TEXT.result.amounts;
+
+export function AmountsTable({ amounts }: AmountsTableProps) {
   return (
     <section className="card section" aria-labelledby="amounts-title">
       <h2 id="amounts-title" className="section__title">
-        Kwoty <span className="count">{amounts.length}</span>
+        {TEXT.title} <span className="count">{amounts.length}</span>
       </h2>
       {amounts.length === 0 ? (
         <EmptyValue />
@@ -15,9 +18,9 @@ export function AmountsTable({ amounts }: { amounts: AnalysisResult["amounts"] }
           <table className="data-table">
             <thead>
               <tr>
-                <th scope="col">Czego dotyczy</th>
+                <th scope="col">{TEXT.context}</th>
                 <th scope="col" className="data-table__number">
-                  Kwota
+                  {TEXT.amount}
                 </th>
               </tr>
             </thead>

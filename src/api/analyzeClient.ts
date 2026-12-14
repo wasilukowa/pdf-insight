@@ -1,4 +1,5 @@
 import { UserFacingError } from "../lib/errors";
+import { isRecord } from "../utility";
 import {
   analysisResultSchema,
   type AnalysisResult,
@@ -17,9 +18,6 @@ const STATUS_MESSAGES: Record<number, string> = {
 
 const BUDGET_EXCEEDED_FALLBACK =
   "Wyczerpał się limit kosztów AI dla tego demo – nowe analizy są chwilowo wstrzymane.";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 function getApiUrl(): string {
   const url = import.meta.env.VITE_API_URL;

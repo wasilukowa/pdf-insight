@@ -1,10 +1,5 @@
+import type { ChipListProps } from "../../contracts/ui";
 import { EmptyValue } from "./EmptyValue";
-
-interface ChipListProps {
-  title: string;
-  items: string[];
-  headingLevel?: "h2" | "h3";
-}
 
 export function ChipList({ title, items, headingLevel = "h3" }: ChipListProps) {
   const Heading = headingLevel;

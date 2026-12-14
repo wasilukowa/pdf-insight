@@ -1,3 +1,4 @@
+import { UI_TEXT } from "../content/uiText";
 import { Icon } from "./Icon";
 
 export function AppHeader() {
@@ -8,8 +9,8 @@ export function AppHeader() {
           <Icon name="file" size={22} />
         </span>
         <div>
-          <p className="app-header__name">PDF Insight</p>
-          <p className="app-header__tagline">Podsumowanie i dane z dokumentu w kilka sekund</p>
+          <p className="app-header__name">{UI_TEXT.app.name}</p>
+          <p className="app-header__tagline">{UI_TEXT.app.tagline}</p>
         </div>
       </div>
     </header>

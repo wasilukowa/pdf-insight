@@ -1,4 +1,5 @@
-import type { AnalysisResult } from "../../lib/shared/schema";
+import { UI_TEXT } from "../../content/uiText";
+import type { ResultViewProps } from "../../contracts/ui";
 import { Icon } from "../Icon";
 import { AmountsTable } from "./AmountsTable";
 import { DatesTable } from "./DatesTable";
@@ -8,11 +9,6 @@ import { ResultHeader } from "./ResultHeader";
 import { SummaryCard } from "./SummaryCard";
 import { WarningList } from "./WarningList";
 
-interface ResultViewProps {
-  result: AnalysisResult;
-  onNewAnalysis: () => void;
-}
-
 /** Krok 4: wynik – czytelny widok + JSON do pobrania. */
 export function ResultView({ result, onNewAnalysis }: ResultViewProps) {
   return (
@@ -21,7 +17,7 @@ export function ResultView({ result, onNewAnalysis }: ResultViewProps) {
         <ResultHeader document={result.document} />
         <button type="button" className="button button--secondary" onClick={onNewAnalysis}>
           <Icon name="upload" size={18} />
-          Nowa analiza
+          {UI_TEXT.result.newAnalysis}
         </button>
       </div>
       <WarningList warnings={result.warnings} />

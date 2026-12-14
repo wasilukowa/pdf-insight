@@ -1,31 +1,30 @@
 import { useState } from "react";
-import { downloadJson, jsonFileName, toPrettyJson } from "../../lib/download";
-import type { AnalysisResult } from "../../lib/shared/schema";
+import { UI_TEXT } from "../../content/uiText";
+import type { CopyState } from "../../contracts/analysis";
+import type { JsonPanelProps } from "../../contracts/ui";
+import { copyJsonToClipboard, downloadJson, jsonFileName, toPrettyJson } from "../../lib/download";
 import { Icon } from "../Icon";
 
+const TEXT = UI_TEXT.result.json;
+
 /** F-05: podgląd JSON + pobranie pliku + kopiowanie do schowka. */
-export function JsonPanel({ result }: { result: AnalysisResult }) {
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+export function JsonPanel({ result }: JsonPanelProps) {
+  const [copyState, setCopyState] = useState<CopyState>("idle");
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(toPrettyJson(result));
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
+    setCopyState((await copyJsonToClipboard(result)) ? "copied" : "failed");
   };
 
   return (
     <section className="card section" aria-labelledby="json-title">
       <div className="section__header">
         <h2 id="json-title" className="section__title">
-          Dane JSON
+          {TEXT.title}
         </h2>
         <div className="actions actions--compact">
           <button type="button" className="button button--secondary" onClick={copy}>
             <Icon name={copyState === "copied" ? "check" : "copy"} size={18} />
-            {copyState === "copied" ? "Skopiowano" : "Kopiuj"}
+            {copyState === "copied" ? TEXT.copied : TEXT.copy}
           </button>
           <button
             type="button"
@@ -33,15 +32,15 @@ export function JsonPanel({ result }: { result: AnalysisResult }) {
             onClick={() => downloadJson(result)}
           >
             <Icon name="download" size={18} />
-            Pobierz {jsonFileName(result.document.fileName)}
+            {TEXT.download(jsonFileName(result.document.fileName))}
           </button>
         </div>
       </div>
       <p className="visually-hidden" aria-live="polite">
-        {copyState === "copied" && "JSON skopiowany do schowka."}
-        {copyState === "failed" && "Nie udało się skopiować – zaznacz tekst ręcznie."}
+        {copyState === "copied" && TEXT.copiedAnnouncement}
+        {copyState === "failed" && TEXT.copyFailed}
       </p>
-      <pre className="json-preview" tabIndex={0} aria-label="Podgląd danych JSON">
+      <pre className="json-preview" tabIndex={0} aria-label={TEXT.previewLabel}>
         <code>{toPrettyJson(result)}</code>
       </pre>
     </section>

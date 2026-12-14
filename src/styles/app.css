@@ -57,7 +57,7 @@ a {
   z-index: 10;
   padding: var(--space-2) var(--space-4);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   border-radius: var(--radius-control);
 }
 
@@ -97,7 +97,7 @@ a {
   height: 40px;
   border-radius: 10px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   flex-shrink: 0;
 }
 
@@ -213,7 +213,7 @@ a {
 
 .button--primary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .button--primary:hover {
@@ -457,7 +457,7 @@ a {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -589,8 +589,8 @@ a {
   overflow: auto;
   padding: var(--space-4);
   border-radius: var(--radius-control);
-  background: #14161c;
-  color: #e7e9ee;
+  background: var(--color-code-bg);
+  color: var(--color-code-ink);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.6;

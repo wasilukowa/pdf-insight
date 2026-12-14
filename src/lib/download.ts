@@ -18,3 +18,13 @@ export function downloadJson(result: AnalysisResult): void {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+/** Kopiuje wynik do schowka. Zwraca false, gdy przeglądarka nie pozwala (np. brak uprawnień). */
+export async function copyJsonToClipboard(result: AnalysisResult): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(toPrettyJson(result));
+    return true;
+  } catch {
+    return false;
+  }
+}

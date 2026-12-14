@@ -1,13 +1,9 @@
-import { DOCUMENT_TYPE_LABELS, formatDateTime } from "../lib/format";
-import type { HistoryEntry } from "../lib/history";
+import { UI_TEXT } from "../content/uiText";
+import type { HistoryPanelProps } from "../contracts/ui";
+import { formatDateTime } from "../lib/format";
 import { Icon } from "./Icon";
 
-interface HistoryPanelProps {
-  entries: HistoryEntry[];
-  onOpen: (entry: HistoryEntry) => void;
-  onRemove: (id: string) => void;
-  onClear: () => void;
-}
+const TEXT = UI_TEXT.history;
 
 /** F-09: ostatnie analizy z localStorage. Pusta lista = stan pusty aplikacji. */
 export function HistoryPanel({ entries, onOpen, onRemove, onClear }: HistoryPanelProps) {
@@ -15,18 +11,18 @@ export function HistoryPanel({ entries, onOpen, onRemove, onClear }: HistoryPane
     <section className="card section history" aria-labelledby="history-title">
       <div className="section__header">
         <h2 id="history-title" className="section__title">
-          Ostatnie analizy
+          {TEXT.title}
         </h2>
         {entries.length > 0 && (
           <button type="button" className="button button--ghost" onClick={onClear}>
-            Wyczyść historię
+            {TEXT.clear}
           </button>
         )}
       </div>
       {entries.length === 0 ? (
         <div className="empty-state">
           <Icon name="file" size={28} />
-          <p>Nie masz jeszcze żadnych analiz. Wgraj pierwszy PDF – wynik zapisze się tutaj.</p>
+          <p>{TEXT.empty}</p>
         </div>
       ) : (
         <ul className="history__list">
@@ -37,7 +33,7 @@ export function HistoryPanel({ entries, onOpen, onRemove, onClear }: HistoryPane
                   {entry.result.document.title ?? entry.result.document.fileName}
                 </span>
                 <span className="history__meta">
-                  {DOCUMENT_TYPE_LABELS[entry.result.document.type]} ·{" "}
+                  {UI_TEXT.documentTypes[entry.result.document.type]} ·{" "}
                   {entry.result.document.fileName} · {formatDateTime(entry.savedAt)}
                 </span>
               </button>
@@ -45,7 +41,7 @@ export function HistoryPanel({ entries, onOpen, onRemove, onClear }: HistoryPane
                 type="button"
                 className="icon-button"
                 onClick={() => onRemove(entry.id)}
-                aria-label={`Usuń z historii: ${entry.result.document.fileName}`}
+                aria-label={TEXT.remove(entry.result.document.fileName)}
               >
                 <Icon name="trash" size={18} />
               </button>

@@ -1,4 +1,5 @@
 import type { AnalyzeResponse } from "../../src/lib/shared/schema.js";
+import { isRecord } from "../../src/utility/index.js";
 
 // Zamiana błędów z analizy na odpowiedź HTTP z komunikatem po polsku.
 // Szczegóły techniczne trafiają tylko do logów, nigdy do użytkownika.
@@ -12,9 +13,6 @@ const MAX_ERROR_DEPTH = 5;
 
 export const BUDGET_EXCEEDED_MESSAGE =
   "Wyczerpał się miesięczny limit kosztów AI ustawiony dla tego demo, więc nowe analizy są chwilowo wstrzymane. Limit odnawia się co miesiąc. Wcześniejsze wyniki znajdziesz na stronie głównej w sekcji „Ostatnie analizy”.";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 /**
  * AI SDK potrafi opakować błąd bramki (np. RetryError → lastError, albo cause),

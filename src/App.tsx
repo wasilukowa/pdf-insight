@@ -5,6 +5,7 @@ import { ErrorPanel } from "./components/ErrorPanel";
 import { FileDropzone } from "./components/FileDropzone";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { ResultView } from "./components/result/ResultView";
+import { UI_TEXT } from "./content/uiText";
 import { useAnalysis } from "./hooks/useAnalysis";
 import {
   addToHistory,
@@ -23,7 +24,7 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#main">
-        Przejdź do treści
+        {UI_TEXT.app.skipLink}
       </a>
       <AppHeader />
       <main id="main" className="container">
@@ -61,8 +62,7 @@ export function App() {
       </main>
       <footer className="app-footer">
         <p>
-          PDF Insight · zadanie rekrutacyjne ·{" "}
-          <a href="https://github.com/wasilukowa/pdf-insight">kod na GitHubie</a>
+          {UI_TEXT.app.footerLabel} <a href={UI_TEXT.app.repoUrl}>{UI_TEXT.app.repoLinkLabel}</a>
         </p>
       </footer>
     </>

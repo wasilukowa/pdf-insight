@@ -1,18 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { requestAnalysis } from "../api/analyzeClient";
+import type { AnalysisState } from "../contracts/analysis";
 import { isRetryable, toUserMessage, UserFacingError } from "../lib/errors";
 import { hasPdfSignature, validatePdfFile } from "../lib/fileValidation";
 import type { AnalysisResult } from "../lib/shared/schema";
-
-// Cały przepływ z briefu jako maszyna stanów:
-// idle -> reading (pdf.js) -> analyzing (backend + AI) -> done | error
-
-export type AnalysisState =
-  | { status: "idle" }
-  | { status: "reading"; fileName: string }
-  | { status: "analyzing"; fileName: string; pageCount: number; scannedPages: number }
-  | { status: "done"; result: AnalysisResult }
-  | { status: "error"; message: string; canRetry: boolean };
 
 /**
  * pdf.js jest duży – ładujemy go dopiero, gdy użytkownik wybierze plik.

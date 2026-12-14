@@ -1,10 +1,8 @@
+import { UI_TEXT } from "../content/uiText";
+import type { ErrorPanelProps } from "../contracts/ui";
 import { Icon } from "./Icon";
 
-interface ErrorPanelProps {
-  message: string;
-  onRetry?: (() => void) | undefined;
-  onReset: () => void;
-}
+const TEXT = UI_TEXT.error;
 
 /** Stan błędu z opcją ponowienia (F-06). */
 export function ErrorPanel({ message, onRetry, onReset }: ErrorPanelProps) {
@@ -13,17 +11,17 @@ export function ErrorPanel({ message, onRetry, onReset }: ErrorPanelProps) {
       <span className="error-panel__icon" aria-hidden="true">
         <Icon name="alert" size={24} />
       </span>
-      <h2 className="error-panel__title">Nie udało się przeanalizować pliku</h2>
+      <h2 className="error-panel__title">{TEXT.title}</h2>
       <p className="error-panel__message">{message}</p>
       <div className="actions">
         {onRetry && (
           <button type="button" className="button button--primary" onClick={onRetry}>
             <Icon name="refresh" size={18} />
-            Spróbuj ponownie
+            {TEXT.retry}
           </button>
         )}
         <button type="button" className="button button--secondary" onClick={onReset}>
-          Wybierz inny plik
+          {TEXT.reset}
         </button>
       </div>
     </section>
