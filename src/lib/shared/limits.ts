@@ -9,8 +9,15 @@ export const MAX_PAGES = 500;
 /** Łączna liczba znaków tekstu wysyłana do analizy (~150–200 stron gęstego tekstu). */
 export const MAX_TOTAL_TEXT_CHARS = 400_000;
 
-/** Strona z mniejszą liczbą znaków uznawana jest za skan (bez warstwy tekstowej). */
+/** Strona z mniejszą liczbą znaków i z jakimkolwiek obrazem uznawana jest za skan. */
 export const SCANNED_PAGE_MIN_CHARS = 25;
+
+/**
+ * Skan z dopisanym tekstem (stopka, numer strony, pieczątka): obraz zajmuje co najmniej
+ * połowę strony, a tekstu jest mniej niż kilka linijek – wtedy też czytamy obraz.
+ */
+export const SCAN_IMAGE_MIN_COVERAGE = 0.5;
+export const SCAN_MAX_TEXT_CHARS = 300;
 
 /** Ile zeskanowanych stron wysyłamy do modelu jako obrazy (OCR przez model z obsługą obrazu). */
 export const MAX_SCANNED_PAGE_IMAGES = 4;

@@ -178,12 +178,12 @@ function buildSystemWarnings(request: AnalyzeRequest, chunkCount: number): strin
   if (request.images.length > 0) {
     const pages = request.images.map((image) => image.page).join(", ");
     warnings.push(
-      `Strony bez warstwy tekstowej (${pages}) odczytano z obrazu przez model AI – sprawdź ważne liczby w oryginale.`,
+      `Strony będące skanami (${pages}) odczytano z obrazu przez model AI – sprawdź ważne liczby w oryginale.`,
     );
   }
   if (request.skippedScannedPages.length > 0) {
     warnings.push(
-      `Pominięto strony bez warstwy tekstowej: ${request.skippedScannedPages.join(", ")} (limit ${MAX_SCANNED_PAGE_IMAGES} skanów na dokument).`,
+      `Pominięto strony będące skanami: ${request.skippedScannedPages.join(", ")} (limit ${MAX_SCANNED_PAGE_IMAGES} skanów na dokument).`,
     );
   }
   if (chunkCount > 1) {

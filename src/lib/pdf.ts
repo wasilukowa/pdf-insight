@@ -14,11 +14,12 @@ import {
   MAX_PAGES,
   MAX_SCANNED_PAGE_IMAGES,
   MAX_TOTAL_TEXT_CHARS,
-  SCANNED_PAGE_MIN_CHARS,
+  SCAN_MAX_TEXT_CHARS,
 } from "./shared/limits";
 import type { PageImage, PageText } from "./shared/schema";
 import { UserFacingError } from "./errors";
 import { joinTextItems } from "./pdfText";
+import { imageCoverage, looksLikeScan, type DrawingOps } from "./scanDetection";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -51,21 +52,32 @@ export interface ExtractedPdf {
 const SCAN_TARGET_WIDTH = 1400;
 const JPEG_QUALITIES = [0.8, 0.6, 0.45];
 
-const IMAGE_OPS = new Set<number>([
-  OPS.paintImageXObject,
-  OPS.paintInlineImageXObject,
-  OPS.paintImageMaskXObject,
-]);
+const DRAWING_OPS: DrawingOps = {
+  save: OPS.save,
+  restore: OPS.restore,
+  transform: OPS.transform,
+  formBegin: OPS.paintFormXObjectBegin,
+  formEnd: OPS.paintFormXObjectEnd,
+  annotationBegin: OPS.beginAnnotation,
+  annotationEnd: OPS.endAnnotation,
+  images: new Set<number>([
+    OPS.paintImageXObject,
+    OPS.paintInlineImageXObject,
+    OPS.paintImageMaskXObject,
+    OPS.paintImageXObjectRepeat,
+  ]),
+};
 
 async function readPageText(page: PDFPageProxy): Promise<string> {
   const content = await page.getTextContent();
   return joinTextItems(content.items.filter((item) => "str" in item));
 }
 
-/** Czy na stronie jest obraz (skan)? Pustych stron nie ma sensu wysyłać do OCR. */
-async function pageHasImage(page: PDFPageProxy): Promise<boolean> {
+/** Jaką część strony zajmują obrazy (0–1). Strony bez obrazu nie ma sensu wysyłać do OCR. */
+async function pageImageCoverage(page: PDFPageProxy): Promise<number> {
   const operators = await page.getOperatorList();
-  return operators.fnArray.some((fn) => IMAGE_OPS.has(fn));
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = page.view;
+  return imageCoverage(operators, DRAWING_OPS, Math.abs((x2 - x1) * (y2 - y1)));
 }
 
 async function renderPageToJpeg(page: PDFPageProxy): Promise<string | null> {
@@ -98,7 +110,8 @@ function toUserError(error: unknown): UserFacingError {
 
 /**
  * Krok 2 przepływu: odczyt tekstu w przeglądarce (pdf.js).
- * Strony bez warstwy tekstowej, ale z obrazem, renderujemy do JPEG – model je odczyta (F-10).
+ * Strony-skany (obraz zamiast tekstu, także z dopisaną stopką) renderujemy do JPEG –
+ * model je odczyta (F-10).
  */
 export async function extractPdf(file: File): Promise<ExtractedPdf> {
   const loadingTask = getDocument({
@@ -127,7 +140,10 @@ export async function extractPdf(file: File): Promise<ExtractedPdf> {
       const text = await readPageText(page);
       pages.push({ page: pageNumber, text });
 
-      const looksScanned = text.length < SCANNED_PAGE_MIN_CHARS && (await pageHasImage(page));
+      // Listę operacji rysowania sprawdzamy tylko przy małej ilości tekstu – to kosztuje czas.
+      const looksScanned =
+        text.length < SCAN_MAX_TEXT_CHARS &&
+        looksLikeScan(text.length, await pageImageCoverage(page));
       if (looksScanned) {
         const base64 =
           images.length < MAX_SCANNED_PAGE_IMAGES ? await renderPageToJpeg(page) : null;
