@@ -18,6 +18,7 @@ import {
 } from "./shared/limits";
 import type { PageImage, PageText } from "./shared/schema";
 import { UserFacingError } from "./errors";
+import { formFieldsText } from "./formFields";
 import { joinTextItems } from "./pdfText";
 import { imageCoverage, looksLikeScan, type DrawingOps } from "./scanDetection";
 
@@ -68,9 +69,12 @@ const DRAWING_OPS: DrawingOps = {
   ]),
 };
 
+/** Tekst strony + wartości wpisane w pola formularza (te pdf.js zwraca osobno). */
 async function readPageText(page: PDFPageProxy): Promise<string> {
-  const content = await page.getTextContent();
-  return joinTextItems(content.items.filter((item) => "str" in item));
+  const [content, annotations] = await Promise.all([page.getTextContent(), page.getAnnotations()]);
+  const pageText = joinTextItems(content.items.filter((item) => "str" in item));
+  const formText = formFieldsText(annotations);
+  return formText === "" ? pageText : `${pageText}\n\n${formText}`.trim();
 }
 
 /** Jaką część strony zajmują obrazy (0–1). Strony bez obrazu nie ma sensu wysyłać do OCR. */
