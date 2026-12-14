@@ -16,7 +16,13 @@ export const formatLanguage = (code: string): string => languageNames.of(code) ?
 
 export function formatAmount(value: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(UI_LOCALE, { style: "currency", currency }).format(value);
+    // useGrouping "always": po polsku 4-cyfrowe kwoty domyślnie nie mają spacji („8600,00 €”),
+    // co obok „12 300,00 zł” wygląda niekonsekwentnie.
+    return new Intl.NumberFormat(UI_LOCALE, {
+      style: "currency",
+      currency,
+      useGrouping: "always",
+    }).format(value);
   } catch {
     return `${value} ${currency}`;
   }
