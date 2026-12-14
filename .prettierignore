@@ -2,3 +2,6 @@ dist
 coverage
 package-lock.json
 .vercel
+dist-e2e
+test-results
+playwright-report

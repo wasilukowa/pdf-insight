@@ -7,7 +7,7 @@ import prettier from "eslint-config-prettier";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(["dist", "coverage", ".vercel"]),
+  globalIgnores(["dist", "dist-e2e", "coverage", ".vercel", "test-results", "playwright-report"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.strict, prettier],
