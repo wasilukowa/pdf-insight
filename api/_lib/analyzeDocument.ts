@@ -16,6 +16,7 @@ import {
   type ChunkAnalysis,
   type FinalSummary,
 } from "./aiSchema.js";
+import { InvalidAiOutputError } from "./aiErrors.js";
 import { splitIntoChunks, type Chunk } from "./chunking.js";
 import {
   findDetailsProblem,
@@ -35,9 +36,6 @@ import {
   OVERVIEW_TASK,
   SYSTEM_PROMPT,
 } from "./prompt.js";
-
-/** Model zwrócił niepoprawne dane także przy ponownej próbie. */
-export class InvalidAiOutputError extends Error {}
 
 const CALL_TIMEOUT_MS = 45_000;
 

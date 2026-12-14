@@ -15,6 +15,9 @@ const STATUS_MESSAGES: Record<number, string> = {
   504: "Analiza trwała zbyt długo. Spróbuj ponownie.",
 };
 
+const BUDGET_EXCEEDED_FALLBACK =
+  "Wyczerpał się limit kosztów AI dla tego demo – nowe analizy są chwilowo wstrzymane.";
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
@@ -46,10 +49,14 @@ export async function requestAnalysis(payload: AnalyzeRequest): Promise<Analysis
 
   if (!response.ok) {
     const serverMessage = isRecord(body) && typeof body.error === "string" ? body.error : null;
+    // Wyczerpany limit kosztów AI: ponawianie nic nie da, więc nie pokazujemy „Spróbuj ponownie”.
+    const budgetExceeded = isRecord(body) && body.code === "budget_exceeded";
     throw new UserFacingError(
       serverMessage ??
+        (budgetExceeded ? BUDGET_EXCEEDED_FALLBACK : null) ??
         STATUS_MESSAGES[response.status] ??
         "Analiza się nie powiodła. Spróbuj ponownie.",
+      { retryable: !budgetExceeded },
     );
   }
 

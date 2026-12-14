@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { requestAnalysis } from "../api/analyzeClient";
-import { toUserMessage, UserFacingError } from "../lib/errors";
+import { isRetryable, toUserMessage, UserFacingError } from "../lib/errors";
 import { hasPdfSignature, validatePdfFile } from "../lib/fileValidation";
 import type { AnalysisResult } from "../lib/shared/schema";
 
@@ -54,7 +54,7 @@ export function useAnalysis(onResult: (result: AnalysisResult) => void) {
         onResult(result);
       } catch (error) {
         if (isStale()) return;
-        setState({ status: "error", message: toUserMessage(error), canRetry: true });
+        setState({ status: "error", message: toUserMessage(error), canRetry: isRetryable(error) });
       }
     },
     [onResult],

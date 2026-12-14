@@ -1,6 +1,7 @@
 import { MAX_REQUEST_BYTES } from "../src/lib/shared/limits.js";
 import { analyzeRequestSchema } from "../src/lib/shared/schema.js";
-import { analyzeDocument, InvalidAiOutputError } from "./_lib/analyzeDocument.js";
+import { describeAnalysisError, isBudgetExceeded } from "./_lib/aiErrors.js";
+import { analyzeDocument } from "./_lib/analyzeDocument.js";
 import {
   corsHeaders,
   getClientKey,
@@ -67,25 +68,13 @@ async function handlePost(request: Request): Promise<Response> {
     });
     return jsonResponse({ result }, 200, origin);
   } catch (error) {
-    console.error("Analysis failed:", error);
-    if (error instanceof InvalidAiOutputError) {
-      return jsonResponse(
-        {
-          error:
-            "Model AI zwrócił niepoprawne dane, także przy ponownej próbie. Spróbuj jeszcze raz.",
-        },
-        502,
-        origin,
-      );
+    if (isBudgetExceeded(error)) {
+      console.warn("AI Gateway budget exceeded – analysis refused");
+    } else {
+      console.error("Analysis failed:", error);
     }
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return jsonResponse({ error: "Analiza trwała zbyt długo. Spróbuj ponownie." }, 504, origin);
-    }
-    return jsonResponse(
-      { error: "Usługa AI jest chwilowo niedostępna. Spróbuj ponownie za chwilę." },
-      502,
-      origin,
-    );
+    const { status, body } = describeAnalysisError(error);
+    return jsonResponse(body, status, origin);
   }
 }
 

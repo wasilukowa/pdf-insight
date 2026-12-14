@@ -78,6 +78,7 @@ Zgodny z sekcją 04 briefu, z jednym **dodanym** polem `warnings` (brief pozwala
 - **Klucz API nigdy we frontendzie ani w historii Git** – produkcja używa OIDC, lokalny klucz tylko w `.env` (w `.gitignore`).
 - **CORS** – API odpowiada tylko domenie `https://wasilukowa.github.io` (zmienna `ALLOWED_ORIGINS`). Żądania z innych domen dostają 403.
 - **Limit żądań** – 8 analiz na minutę na IP w funkcji (`api/_lib/http.ts`) oraz limit rozmiaru żądania (4,2 MB), liczby stron, znaków i skanów (`src/lib/shared/limits.ts`).
+- **Limit kosztów** – projekt ma w AI Gateway budżet 10 USD miesięcznie. Po jego wyczerpaniu bramka zwraca 402, API odpowiada 503 z kodem `budget_exceeded`, a użytkownik widzi komunikat, że nowe analizy są chwilowo wstrzymane (bez przycisku „Spróbuj ponownie”, który i tak by nie pomógł). Obsługa: `api/_lib/aiErrors.ts`.
 - **Prompt injection** – treść PDF trafia do modelu w znacznikach `<document>`/`<page>` (z ucieczką tych znaczników w treści). Prompt systemowy mówi wprost, że to dane, nie polecenia. Model ma dodatkowe pole `ignoredInstructions`, a wykryte próby są pokazywane użytkownikowi jako ostrzeżenie. Wynik i tak przechodzi walidację schematem.
 - **Bez `dangerouslySetInnerHTML`** – wymuszone regułą ESLint (`no-restricted-syntax`). Cała treść z PDF i AI jest renderowana jako tekst.
 - **Informacja dla użytkownika** – pod polem wgrywania jest komunikat, że tekst pliku trafia do modelu AI (Anthropic przez Vercel AI Gateway).
@@ -118,13 +119,14 @@ npm run dev              # frontend: http://localhost:5173
 
 ## Testy
 
-Vitest, 56 testów jednostkowych, m.in.:
+Vitest, 64 testy jednostkowe, m.in.:
 
 - `src/lib/shared/schema.test.ts` – walidacja schematu wyniku (formaty ISO, null/[], 3–7 punktów, dodatkowe pola) i żądania,
 - `api/_lib/merge.test.ts` – porządkowanie odpowiedzi modelu, wykrywanie błędów do ponowienia, łączenie fragmentów,
 - `api/_lib/chunking.test.ts` – podział długich dokumentów,
 - `api/_lib/prompt.test.ts` – ucieczka znaczników (prompt injection),
 - `api/_lib/http.test.ts` – CORS i limit żądań,
+- `api/_lib/aiErrors.test.ts`, `src/api/analyzeClient.test.ts` – mapowanie błędów, w tym wyczerpany limit kosztów,
 - `src/lib/pdfText.test.ts` – sklejanie tekstu z pdf.js (polskie znaki),
 - `src/lib/history.test.ts`, `src/lib/fileValidation.test.ts`, `src/lib/format.test.ts`.
 

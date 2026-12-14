@@ -114,4 +114,7 @@ export type PageImage = z.infer<typeof pageImageSchema>;
 export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
 
 /** Odpowiedź backendu: wynik albo komunikat błędu po polsku. */
-export type AnalyzeResponse = { result: AnalysisResult } | { error: string };
+/** Błędy, na które przeglądarka reaguje inaczej niż zwykłym „spróbuj ponownie”. */
+export type ApiErrorCode = "budget_exceeded";
+
+export type AnalyzeResponse = { result: AnalysisResult } | { error: string; code?: ApiErrorCode };
