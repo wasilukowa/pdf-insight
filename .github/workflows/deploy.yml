@@ -29,7 +29,7 @@ jobs:
       - run: npm run build
         env:
           # Publiczny adres backendu (to nie jest sekret – klucz do AI zostaje na Vercelu).
-          VITE_API_URL: https://pdf-insight-api.vercel.app
+          VITE_API_URL: https://pdf-insight-api-gamma.vercel.app
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
